@@ -1,4 +1,5 @@
 """Context Builder（设计 §8.3.3）：去重、token 预算、稳定 citation id、不可信资料声明。"""
+
 from __future__ import annotations
 
 from oncall_agent.config import Settings
@@ -12,7 +13,9 @@ class ContextBuilder:
         self._settings = settings
         self._counter = TokenCounter(settings.split_chars_per_token)
 
-    def build(self, query: str, candidates: list[SearchHit]) -> tuple[str, list[Citation]]:
+    def build(
+        self, query: str, candidates: list[SearchHit]
+    ) -> tuple[str, list[Citation]]:
         """返回 (上下文文本, 引用列表)。引用 id 格式 [D{序号}-C{chunk_index}]。"""
         budget_chars = self._counter.chars_for(self._settings.rag_max_context_tokens)
         seen: set[str] = set()

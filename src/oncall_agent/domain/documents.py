@@ -1,12 +1,13 @@
 """领域模型：文档与版本（ADR-016：document_id 稳定、版本承载内容）。"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class DocumentVersionStatus:
@@ -15,7 +16,7 @@ class DocumentVersionStatus:
     SUPERSEDED = "superseded"
     FAILED = "failed"
 
-    ALLOWED_TRANSITIONS = {
+    ALLOWED_TRANSITIONS: dict[str, set[str]] = {  # noqa: RUF012 — 只读常量
         PROCESSING: {READY, FAILED},
         READY: {SUPERSEDED},
         SUPERSEDED: set(),

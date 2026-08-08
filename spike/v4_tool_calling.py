@@ -5,18 +5,19 @@
 (b) 非法参数返回结构化校验错误不崩溃
 (c) 记录当前 tool-calling 推荐 API 形态（为 M2 图结构提供证据）
 """
+
 from __future__ import annotations
 
 from typing import Literal, TypedDict
 
 from langchain_core.tools import BaseTool, tool
-from pydantic import BaseModel, Field, ValidationError
-
 from langgraph.graph import END, START, StateGraph
+from pydantic import BaseModel, Field, ValidationError
 
 
 class ToolMetadata(BaseModel):
     """与设计 §9.3 一致的元数据（spike 最小版）。"""
+
     name: str
     category: Literal["knowledge", "diagnostic", "action", "mcp"]
     side_effect: Literal["none", "read", "write"]
@@ -35,7 +36,7 @@ def calculate(expression: str, scale: int = 2) -> str:
     safe = expression.replace(" ", "")
     if not all(c in "0123456789+-*/()." for c in safe):
         raise ValueError(f"非法表达式字符: {expression}")
-    return f"{eval(safe, {'__builtins__': {}}, {}):.{scale}f}"  # noqa: S307 — 已白名单校验
+    return f"{eval(safe, {'__builtins__': {}}, {}):.{scale}f}"
 
 
 class ToolRegistry:
@@ -86,7 +87,9 @@ def agent_node(state: AgentState) -> dict:
     # 模拟"模型选择了工具"后的执行：经 Registry 校验并调用
     return {
         "calls": [
-            registry.validate_and_invoke("calculate", {"expression": "1.5*4+2", "scale": 2}),
+            registry.validate_and_invoke(
+                "calculate", {"expression": "1.5*4+2", "scale": 2}
+            ),
             registry.validate_and_invoke("calculate", {"expression": "abc"}),
             registry.validate_and_invoke("calculate", {"scale": 8}),  # ge/le 越界
             registry.validate_and_invoke("no_such_tool", {}),
@@ -95,7 +98,16 @@ def agent_node(state: AgentState) -> dict:
 
 
 registry = ToolRegistry()
-registry.register(calculate, ToolMetadata(name="calculate", category="diagnostic", side_effect="read", risk_level="low", timeout_seconds=5))
+registry.register(
+    calculate,
+    ToolMetadata(
+        name="calculate",
+        category="diagnostic",
+        side_effect="read",
+        risk_level="low",
+        timeout_seconds=5,
+    ),
+)
 
 
 def main() -> None:
@@ -125,11 +137,13 @@ def main() -> None:
     )
 
     # (c) 记录官方 tool-calling API 形态（供 M2 决策）
-    from langchain_openai import ChatOpenAI
     import langgraph.prebuilt
     from langchain import agents as lc_agents
+    from langchain_openai import ChatOpenAI
 
-    m = ChatOpenAI(model_name="deepseek-chat", openai_api_base="x", openai_api_key="sk-x")
+    m = ChatOpenAI(
+        model_name="deepseek-chat", openai_api_base="x", openai_api_key="sk-x"
+    )
     bound = m.bind_tools([calculate])
     print(f"[c] bind_tools 构建成功: {type(bound).__name__}")
     print(
@@ -137,7 +151,9 @@ def main() -> None:
         f"create_react_agent={hasattr(langgraph.prebuilt, 'create_react_agent')}, "
         f"ToolNode={hasattr(langgraph.prebuilt, 'ToolNode')}"
     )
-    print(f"[c] langchain.agents.create_agent 存在: {hasattr(lc_agents, 'create_agent')}")
+    print(
+        f"[c] langchain.agents.create_agent 存在: {hasattr(lc_agents, 'create_agent')}"
+    )
     print(
         "[c] 结论: 1.x 推荐 bind_tools 绑定 Schema 到模型；图内执行走 ToolRegistry"
         "（validate_and_invoke 统一校验）；Agent 快速构建可用 langchain.agents.create_agent"

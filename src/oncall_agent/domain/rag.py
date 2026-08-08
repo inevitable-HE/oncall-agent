@@ -1,4 +1,5 @@
 """领域模型：RAG（分片/引用/回答，Spec 001 §2.1）。"""
+
 from __future__ import annotations
 
 from pydantic import BaseModel, Field
@@ -6,6 +7,7 @@ from pydantic import BaseModel, Field
 
 class DocumentPage(BaseModel):
     """Loader 统一输出（设计 §8.1.1）。"""
+
     text: str
     page_number: int | None = None
     title_path: list[str] = Field(default_factory=list)
@@ -14,6 +16,7 @@ class DocumentPage(BaseModel):
 
 class Chunk(BaseModel):
     """入库与检索单元（Spec 001 §2.1）。"""
+
     chunk_id: str
     knowledge_base_id: str
     document_id: str
@@ -29,6 +32,7 @@ class Chunk(BaseModel):
 
 class Citation(BaseModel):
     """答案引用（ADR-016：绑定 version_id）。"""
+
     citation_id: str
     source_name: str
     page_number: int | None = None
@@ -38,6 +42,7 @@ class Citation(BaseModel):
 
 class RetrievedChunkSummary(BaseModel):
     """检索阶段候选（debug 用，FR-RAG-04）。"""
+
     chunk_id: str
     source_name: str
     chunk_index: int
@@ -47,6 +52,7 @@ class RetrievedChunkSummary(BaseModel):
 
 class RagAnswer(BaseModel):
     """RAG 输出（设计 §8.4）。"""
+
     answer: str
     citations: list[Citation] = Field(default_factory=list)
     insufficient_evidence: bool = False

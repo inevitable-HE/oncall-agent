@@ -5,6 +5,7 @@
 (b) AsyncSqliteSaver 同场景通过且 checkpoint 文件落盘可见
 (c) 记录当前官方恢复 API 用法（interrupt / Command(resume=...)）
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -12,12 +13,11 @@ import os
 from operator import add
 from typing import Annotated, TypedDict
 
-from langgraph.graph import END, START, StateGraph
-from langgraph.types import Command, interrupt
-
 # langgraph 1.x: checkpoint 包并入 langgraph 命名空间（langgraph.checkpoint.memory / .sqlite.aio）
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Command, interrupt
 
 
 class OpsState(TypedDict):
@@ -56,7 +56,9 @@ def run_interrupt_resume(app, config: dict, label: str) -> None:
     result = app.invoke({"task_id": "task_1", "status": "created", "steps": []}, config)
     print(f"[{label}] interrupt 结果: {result}")
     resumed = app.invoke(Command(resume="approved"), config)
-    print(f"[{label}] resume 最终状态: status={resumed['status']}, steps={resumed['steps']}")
+    print(
+        f"[{label}] resume 最终状态: status={resumed['status']}, steps={resumed['steps']}"
+    )
     # approve_gate 写 "approved:approved" 后继续执行，finalize 覆盖为 "completed"
     assert resumed["status"] == "completed", "恢复后未执行完到 finalize"
     assert "report" in resumed["steps"], "未执行到 finalize 节点"
@@ -89,7 +91,9 @@ def main() -> None:
             resumed = await app.ainvoke(Command(resume="approved"), cfg)
             print(f"[b] AsyncSqliteSaver resume 最终状态: status={resumed['status']}")
         exists = os.path.exists(db_path) and os.path.getsize(db_path) > 0
-        print(f"[b] checkpoint 文件落盘: {db_path} size={os.path.getsize(db_path) if exists else 0}")
+        print(
+            f"[b] checkpoint 文件落盘: {db_path} size={os.path.getsize(db_path) if exists else 0}"
+        )
         assert exists, "checkpoint 未落盘"
         assert resumed["status"] == "completed"
 

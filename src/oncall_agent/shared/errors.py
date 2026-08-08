@@ -2,6 +2,7 @@
 
 按执行约束：只做基类与 M1 需要的具体错误，不建过度框架。
 """
+
 from __future__ import annotations
 
 
@@ -11,7 +12,9 @@ class OnCallError(Exception):
     code: str = "INTERNAL_ERROR"
     http_status: int = 500
 
-    def __init__(self, message: str, *, code: str | None = None, http_status: int | None = None) -> None:
+    def __init__(
+        self, message: str, *, code: str | None = None, http_status: int | None = None
+    ) -> None:
         if code is not None:
             self.code = code
         if http_status is not None:

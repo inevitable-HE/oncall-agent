@@ -1,10 +1,15 @@
 """DocumentRepository：业务状态的权威持久化（ADR-015）。"""
+
 from __future__ import annotations
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from oncall_agent.domain.documents import DocumentEntity, DocumentVersionEntity, DocumentVersionStatus
+from oncall_agent.domain.documents import (
+    DocumentEntity,
+    DocumentVersionEntity,
+    DocumentVersionStatus,
+)
 from oncall_agent.infrastructure.db.models import DocumentORM, DocumentVersionORM
 
 
@@ -46,7 +51,9 @@ class DocumentRepository:
             )
         )
 
-    async def create_version(self, db: AsyncSession, version: DocumentVersionEntity) -> None:
+    async def create_version(
+        self, db: AsyncSession, version: DocumentVersionEntity
+    ) -> None:
         db.add(
             DocumentVersionORM(
                 version_id=version.version_id,
@@ -61,22 +68,31 @@ class DocumentRepository:
             )
         )
 
-    async def find_version_by_hash(self, db: AsyncSession, kb: str, content_hash: str) -> DocumentVersionEntity | None:
+    async def find_version_by_hash(
+        self, db: AsyncSession, kb: str, content_hash: str
+    ) -> DocumentVersionEntity | None:
         stmt = (
             select(DocumentVersionORM)
             .join(DocumentORM)
-            .where(DocumentORM.knowledge_base_id == kb, DocumentVersionORM.content_hash == content_hash)
+            .where(
+                DocumentORM.knowledge_base_id == kb,
+                DocumentVersionORM.content_hash == content_hash,
+            )
             .order_by(DocumentVersionORM.created_at.desc())
             .limit(1)
         )
         row = (await db.execute(stmt)).scalar_one_or_none()
         return self._to_version_entity(row) if row else None
 
-    async def get_document(self, db: AsyncSession, document_id: str) -> DocumentEntity | None:
+    async def get_document(
+        self, db: AsyncSession, document_id: str
+    ) -> DocumentEntity | None:
         row = await db.get(DocumentORM, document_id)
         return self._to_entity(row) if row else None
 
-    async def get_document_by_title(self, db: AsyncSession, kb: str, title: str) -> DocumentEntity | None:
+    async def get_document_by_title(
+        self, db: AsyncSession, kb: str, title: str
+    ) -> DocumentEntity | None:
         """同一业务文档按 (kb, title) 识别（ADR-016：document_id 跨版本稳定）。"""
         stmt = (
             select(DocumentORM)
@@ -87,7 +103,9 @@ class DocumentRepository:
         row = (await db.execute(stmt)).scalar_one_or_none()
         return self._to_entity(row) if row else None
 
-    async def get_version(self, db: AsyncSession, version_id: str) -> DocumentVersionEntity | None:
+    async def get_version(
+        self, db: AsyncSession, version_id: str
+    ) -> DocumentVersionEntity | None:
         row = await db.get(DocumentVersionORM, version_id)
         return self._to_version_entity(row) if row else None
 
@@ -112,18 +130,26 @@ class DocumentRepository:
         if error is not None:
             row.error = error
 
-    async def set_current_version(self, db: AsyncSession, document_id: str, version_id: str) -> None:
+    async def set_current_version(
+        self, db: AsyncSession, document_id: str, version_id: str
+    ) -> None:
         row = await db.get(DocumentORM, document_id)
         if row is None:
             raise ValueError(f"document 不存在: {document_id}")
         row.current_version_id = version_id
 
     async def list_documents(self, db: AsyncSession, kb: str) -> list[DocumentEntity]:
-        stmt = select(DocumentORM).where(DocumentORM.knowledge_base_id == kb).order_by(DocumentORM.created_at)
+        stmt = (
+            select(DocumentORM)
+            .where(DocumentORM.knowledge_base_id == kb)
+            .order_by(DocumentORM.created_at)
+        )
         rows = (await db.execute(stmt)).scalars().all()
         return [self._to_entity(r) for r in rows]
 
-    async def list_versions(self, db: AsyncSession, document_id: str) -> list[DocumentVersionEntity]:
+    async def list_versions(
+        self, db: AsyncSession, document_id: str
+    ) -> list[DocumentVersionEntity]:
         stmt = (
             select(DocumentVersionORM)
             .where(DocumentVersionORM.document_id == document_id)
@@ -134,7 +160,12 @@ class DocumentRepository:
 
     async def current_ready_versions(self, db: AsyncSession, kb: str) -> list[str]:
         """查询期过滤：当前 ready 版本集合（FR-RAG-08 / ADR-016）。"""
-        stmt = select(DocumentVersionORM.version_id).join(DocumentORM).where(
-            DocumentORM.knowledge_base_id == kb, DocumentVersionORM.status == DocumentVersionStatus.READY
+        stmt = (
+            select(DocumentVersionORM.version_id)
+            .join(DocumentORM)
+            .where(
+                DocumentORM.knowledge_base_id == kb,
+                DocumentVersionORM.status == DocumentVersionStatus.READY,
+            )
         )
         return list((await db.execute(stmt)).scalars().all())

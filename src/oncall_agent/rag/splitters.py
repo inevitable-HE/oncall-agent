@@ -3,6 +3,7 @@
 G8：token 计数优先 embedding tokenizer；M1 默认按字符近似（SPLIT_CHARS_PER_TOKEN=4，
 在配置中声明），tokenizer 接入点保留（TokenCounter 协议）。
 """
+
 from __future__ import annotations
 
 import math
@@ -17,6 +18,7 @@ HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 @dataclass
 class SplitUnit:
     """分片单元：文本 + 来源信息（页码、标题路径）。"""
+
     text: str
     page_number: int | None = None
     title_path: list[str] | None = None
@@ -50,12 +52,16 @@ def split_pages(
             units.extend(_split_structure(page, counter, chunk_tokens, overlap_tokens))
     else:
         for page in pages:
-            for text in _split_recursive(page.text, counter, chunk_tokens, overlap_tokens):
+            for text in _split_recursive(
+                page.text, counter, chunk_tokens, overlap_tokens
+            ):
                 units.append(SplitUnit(text=text, page_number=page.page_number))
     return units
 
 
-def _split_recursive(text: str, counter: TokenCounter, chunk_tokens: int, overlap_tokens: int) -> list[str]:
+def _split_recursive(
+    text: str, counter: TokenCounter, chunk_tokens: int, overlap_tokens: int
+) -> list[str]:
     """按行聚合到预算，相邻片保留 overlap 尾部（按字符近似折算）。"""
     max_chars = counter.chars_for(chunk_tokens)
     overlap_chars = counter.chars_for(overlap_tokens)
@@ -80,7 +86,8 @@ def _split_recursive(text: str, counter: TokenCounter, chunk_tokens: int, overla
     for c in chunks:
         if len(c) > max_chars:
             final.extend(
-                c[i : i + max_chars] for i in range(0, len(c), max_chars - overlap_chars)
+                c[i : i + max_chars]
+                for i in range(0, len(c), max_chars - overlap_chars)
             )
         else:
             final.append(c)
@@ -118,8 +125,18 @@ def _split_structure(
         if not sec_text:
             continue
         if len(sec_text) <= max_chars:
-            units.append(SplitUnit(text=sec_text, page_number=page.page_number, title_path=title_path))
+            units.append(
+                SplitUnit(
+                    text=sec_text, page_number=page.page_number, title_path=title_path
+                )
+            )
         else:
-            for piece in _split_recursive(sec_text, counter, chunk_tokens, overlap_tokens):
-                units.append(SplitUnit(text=piece, page_number=page.page_number, title_path=title_path))
+            for piece in _split_recursive(
+                sec_text, counter, chunk_tokens, overlap_tokens
+            ):
+                units.append(
+                    SplitUnit(
+                        text=piece, page_number=page.page_number, title_path=title_path
+                    )
+                )
     return units

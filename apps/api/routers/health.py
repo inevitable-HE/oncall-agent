@@ -1,4 +1,5 @@
 """健康检查（V1 结论：无 key/依赖不可用时 degraded 而非崩溃）。"""
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Request

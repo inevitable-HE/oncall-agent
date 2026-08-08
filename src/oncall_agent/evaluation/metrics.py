@@ -1,4 +1,5 @@
 """评测指标（Spec 001 §8.3）：Recall@K / MRR / citation P/R / 拒答正确率。"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -32,11 +33,29 @@ class VariantReport:
         unanswerable = [r for r in self.results if not r.answerable]
         return {
             "questions": n,
-            "recall_at_k": round(sum(r.recall_at_k for r in answerable) / len(answerable), 4) if answerable else None,
-            "mrr": round(sum(r.mrr for r in answerable) / len(answerable), 4) if answerable else None,
-            "citation_precision": round(sum(r.citation_precision for r in answerable) / len(answerable), 4) if answerable else None,
-            "citation_recall": round(sum(r.citation_recall for r in answerable) / len(answerable), 4) if answerable else None,
-            "refusal_accuracy": round(sum(1 for r in unanswerable if r.refusal_correct) / len(unanswerable), 4) if unanswerable else None,
+            "recall_at_k": round(
+                sum(r.recall_at_k for r in answerable) / len(answerable), 4
+            )
+            if answerable
+            else None,
+            "mrr": round(sum(r.mrr for r in answerable) / len(answerable), 4)
+            if answerable
+            else None,
+            "citation_precision": round(
+                sum(r.citation_precision for r in answerable) / len(answerable), 4
+            )
+            if answerable
+            else None,
+            "citation_recall": round(
+                sum(r.citation_recall for r in answerable) / len(answerable), 4
+            )
+            if answerable
+            else None,
+            "refusal_accuracy": round(
+                sum(1 for r in unanswerable if r.refusal_correct) / len(unanswerable), 4
+            )
+            if unanswerable
+            else None,
             "avg_latency_ms": round(sum(r.latency_ms for r in self.results) / n, 1),
         }
 
@@ -61,7 +80,9 @@ def compute_question_metrics(
     )
     if answerable and expected_docs:
         hits = [i for i, d in enumerate(retrieved_docs) if d in expected_docs]
-        r.recall_at_k = len({retrieved_docs[i] for i in hits} & expected_docs) / len(expected_docs)
+        r.recall_at_k = len({retrieved_docs[i] for i in hits} & expected_docs) / len(
+            expected_docs
+        )
         r.mrr = 1.0 / (hits[0] + 1) if hits else 0.0
         cited_set = set(cited_docs)
         if cited_set:

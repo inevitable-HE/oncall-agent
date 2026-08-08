@@ -5,6 +5,7 @@
 - hybrid_search + 原生 RRFRanker(k=60)
 - ready 版本过滤经 AnnSearchRequest.filter（Spec 001 §3.2）
 """
+
 from __future__ import annotations
 
 import json
@@ -63,7 +64,7 @@ class MilvusRepository:
                     if parent and not os.path.exists(parent):
                         os.makedirs(parent, exist_ok=True)  # Lite 本地文件需父目录存在
                 self._client = MilvusClient(uri=uri)
-            except Exception as e:  # noqa: BLE001 — 归一为统一错误
+            except Exception as e:
                 raise VectorStoreUnavailableError(f"Milvus 连接失败: {e}") from e
         return self._client
 
@@ -74,17 +75,41 @@ class MilvusRepository:
                 return
             schema = CollectionSchema(
                 fields=[
-                    FieldSchema(name="chunk_id", dtype=DataType.VARCHAR, max_length=64, is_primary=True),
-                    FieldSchema(name="knowledge_base_id", dtype=DataType.VARCHAR, max_length=64),
-                    FieldSchema(name="document_id", dtype=DataType.VARCHAR, max_length=64),
-                    FieldSchema(name="version_id", dtype=DataType.VARCHAR, max_length=64),
-                    FieldSchema(name="content", dtype=DataType.VARCHAR, max_length=16384),
+                    FieldSchema(
+                        name="chunk_id",
+                        dtype=DataType.VARCHAR,
+                        max_length=64,
+                        is_primary=True,
+                    ),
+                    FieldSchema(
+                        name="knowledge_base_id", dtype=DataType.VARCHAR, max_length=64
+                    ),
+                    FieldSchema(
+                        name="document_id", dtype=DataType.VARCHAR, max_length=64
+                    ),
+                    FieldSchema(
+                        name="version_id", dtype=DataType.VARCHAR, max_length=64
+                    ),
+                    FieldSchema(
+                        name="content", dtype=DataType.VARCHAR, max_length=16384
+                    ),
                     # 预分词字段：jieba 分词空格拼接后由 standard analyzer 切分（ADR-014 注记）
-                    FieldSchema(name="content_seg", dtype=DataType.VARCHAR, max_length=16384, enable_analyzer=True),
-                    FieldSchema(name="content_hash", dtype=DataType.VARCHAR, max_length=64),
-                    FieldSchema(name="source_name", dtype=DataType.VARCHAR, max_length=512),
+                    FieldSchema(
+                        name="content_seg",
+                        dtype=DataType.VARCHAR,
+                        max_length=16384,
+                        enable_analyzer=True,
+                    ),
+                    FieldSchema(
+                        name="content_hash", dtype=DataType.VARCHAR, max_length=64
+                    ),
+                    FieldSchema(
+                        name="source_name", dtype=DataType.VARCHAR, max_length=512
+                    ),
                     FieldSchema(name="page_number", dtype=DataType.INT64),
-                    FieldSchema(name="title_path", dtype=DataType.VARCHAR, max_length=1024),
+                    FieldSchema(
+                        name="title_path", dtype=DataType.VARCHAR, max_length=1024
+                    ),
                     FieldSchema(name="chunk_index", dtype=DataType.INT64),
                     FieldSchema(name="dense", dtype=DataType.FLOAT_VECTOR, dim=dim),
                     FieldSchema(name="sparse", dtype=DataType.SPARSE_FLOAT_VECTOR),
@@ -105,15 +130,24 @@ class MilvusRepository:
             try:
                 index_params = client.prepare_index_params()
                 index_params.add_index(
-                    field_name="dense", index_type="HNSW", metric_type="L2", params={"M": 16, "efConstruction": 64}
+                    field_name="dense",
+                    index_type="HNSW",
+                    metric_type="L2",
+                    params={"M": 16, "efConstruction": 64},
                 )
-                index_params.add_index(field_name="sparse", index_type="SPARSE_INVERTED_INDEX", metric_type="BM25")
-                client.create_index(collection_name=self._collection, index_params=index_params)
+                index_params.add_index(
+                    field_name="sparse",
+                    index_type="SPARSE_INVERTED_INDEX",
+                    metric_type="BM25",
+                )
+                client.create_index(
+                    collection_name=self._collection, index_params=index_params
+                )
             except Exception as e:  # noqa: BLE001 — 索引失败不阻塞数据写入，检索前重试
                 print(f"[milvus] 索引创建失败（将重试/降级）: {e}")
         except VectorStoreUnavailableError:
             raise
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             raise VectorStoreUnavailableError(f"创建 collection 失败: {e}") from e
 
     def insert_chunks(self, chunks: list[Chunk]) -> None:
@@ -129,7 +163,8 @@ class MilvusRepository:
                 "content_seg": segment_for_bm25(c.content),
                 "content_hash": c.content_hash,
                 "source_name": c.source_name,
-                "page_number": c.page_number or 0,  # 约定：0 = 无页码（Lite 不接受 INT64 None）
+                "page_number": c.page_number
+                or 0,  # 约定：0 = 无页码（Lite 不接受 INT64 None）
                 "title_path": json.dumps(c.title_path, ensure_ascii=False),
                 "chunk_index": c.chunk_index,
                 "dense": c.embedding,
@@ -139,7 +174,7 @@ class MilvusRepository:
         ]
         try:
             client.insert(collection_name=self._collection, data=rows)
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             raise VectorStoreUnavailableError(f"写入 Milvus 失败: {e}") from e
 
     def _version_expr(self, ready_versions: list[str]) -> str:
@@ -179,7 +214,13 @@ class MilvusRepository:
             return []
         expr = self._version_expr(ready_versions)
         output_fields = [
-            "document_id", "version_id", "source_name", "chunk_index", "page_number", "title_path", "content",
+            "document_id",
+            "version_id",
+            "source_name",
+            "chunk_index",
+            "page_number",
+            "title_path",
+            "content",
         ]
         try:
             if mode == MODE_DENSE:
@@ -196,7 +237,9 @@ class MilvusRepository:
             if mode == MODE_BM25:
                 res = client.search(
                     collection_name=self._collection,
-                    data=[segment_for_bm25(query_text)],  # 查询端同样预分词（与索引一致）
+                    data=[
+                        segment_for_bm25(query_text)
+                    ],  # 查询端同样预分词（与索引一致）
                     anns_field="sparse",
                     filter=expr,
                     limit=sparse_top_k,
@@ -229,7 +272,7 @@ class MilvusRepository:
             return [self._to_hit(h, "fusion") for h in res[0]]
         except VectorStoreUnavailableError:
             raise
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             raise VectorStoreUnavailableError(f"检索失败: {e}") from e
 
     def ping(self) -> bool:

@@ -23,34 +23,38 @@
 class DocumentPage(BaseModel):
     text: str
     page_number: int | None
-    title_path: list[str]          # 标题层级（structure 分片必需）
+    title_path: list[str]  # 标题层级（structure 分片必需）
     metadata: dict[str, Any]
 
-class Chunk(BaseModel):            # 入库单元（DB + Milvus 两处一致）
-    chunk_id: str                  # chk_<uuid8>
-    knowledge_base_id: str         # P0 恒为 kb_default
+
+class Chunk(BaseModel):  # 入库单元（DB + Milvus 两处一致）
+    chunk_id: str  # chk_<uuid8>
+    knowledge_base_id: str  # P0 恒为 kb_default
     document_id: str
     version_id: str
     content: str
-    content_hash: str              # SHA-256（全文）
+    content_hash: str  # SHA-256（全文）
     source_name: str
     page_number: int | None
     title_path: list[str]
     chunk_index: int
     embedding: list[float] | None  # 入库时填充；检索时不返回
 
+
 class Citation(BaseModel):
-    citation_id: str               # D{序号}-C{chunk_index}，如 D1-C3
+    citation_id: str  # D{序号}-C{chunk_index}，如 D1-C3
     source_name: str
     page_number: int | None
     title_path: list[str]
-    version_id: str                # ADR-016：引用绑定版本
+    version_id: str  # ADR-016：引用绑定版本
+
 
 class RagAnswer(BaseModel):
     answer: str
     citations: list[Citation]
     insufficient_evidence: bool
-    retrieved_chunks: list[RetrievedChunkSummary]   # debug 用
+    retrieved_chunks: list[RetrievedChunkSummary]  # debug 用
+
 
 class RetrievedChunkSummary(BaseModel):
     chunk_id: str

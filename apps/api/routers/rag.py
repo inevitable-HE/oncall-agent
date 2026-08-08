@@ -1,4 +1,5 @@
 """RAG 问答路由（Spec 001 §4.4）。"""
+
 from __future__ import annotations
 
 import time

@@ -6,6 +6,7 @@
 (c) 循环上限触发后正常终止
 (d) 记录当前官方 API 形态 → 影响 ADR-002（显式 StateGraph 可行性）
 """
+
 from __future__ import annotations
 
 from operator import add
@@ -16,6 +17,7 @@ from langgraph.graph import END, START, StateGraph
 
 class LoopState(TypedDict):
     """最小图状态：counter 用 reducer 合并，trace 累积节点路径。"""
+
     counter: Annotated[int, add]
     trace: Annotated[list[str], add]
     final_note: str | None
@@ -69,7 +71,9 @@ def main() -> None:
     # (b)(c) 运行 + 状态合并 + 循环上限
     result = app.invoke({"counter": 0, "trace": [], "final_note": None})
     # counter=7 = plan×4 + execute×3（第 4 次 plan 后 route 判定 ≥6 触发终止）
-    print(f"[b] 状态合并: counter={result['counter']}（reducer add: plan×4 + execute×3）")
+    print(
+        f"[b] 状态合并: counter={result['counter']}（reducer add: plan×4 + execute×3）"
+    )
     print(f"[b] trace={result['trace']}")
     print(f"[c] 终止: final_note={result['final_note']!r}")
     assert result["final_note"] is not None, "未到达终止节点"

@@ -4,6 +4,7 @@ BM25 用 standard analyzer 按空格切分，中英文与两 profile 行为一�
 
 分词是确定性纯函数（jieba 确定性模式），不引入任何 LLM。
 """
+
 from __future__ import annotations
 
 import re

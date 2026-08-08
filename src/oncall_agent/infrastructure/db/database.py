@@ -1,4 +1,5 @@
 """SQLAlchemy 2.x async 引擎与会话（ADR-015：Repository 权威业务库）。"""
+
 from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import (

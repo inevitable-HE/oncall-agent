@@ -6,6 +6,7 @@
 (c) heartbeat 可观察
 (d) 客户端断开后服务端任务取消
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -14,6 +15,7 @@ import threading
 
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
+
 # 注: FastAPI 0.141 原生 EventSourceResponse 无 ping/client_close_handler_callable，
 # 直接使用 sse-starlette（设计 §15 已预留该替代路径，M0 报告将记录）
 from sse_starlette.sse import EventSourceResponse, ServerSentEvent
@@ -26,8 +28,16 @@ app = FastAPI()
 # 模拟"持久化事件表"（GET 重放的数据源）
 OPS_EVENTS = [
     {"id": 1, "event": "task_status", "data": {"task_id": "t1", "status": "running"}},
-    {"id": 2, "event": "step_started", "data": {"task_id": "t1", "step_id": "s1", "tool_name": "query_logs"}},
-    {"id": 3, "event": "step_completed", "data": {"task_id": "t1", "step_id": "s1", "status": "success"}},
+    {
+        "id": 2,
+        "event": "step_started",
+        "data": {"task_id": "t1", "step_id": "s1", "tool_name": "query_logs"},
+    },
+    {
+        "id": 3,
+        "event": "step_completed",
+        "data": {"task_id": "t1", "step_id": "s1", "status": "success"},
+    },
 ]
 
 client_closed = threading.Event()
@@ -39,16 +49,38 @@ async def chat_stream(request: Request):
 
     async def gen():
         yield ServerSentEvent(
-            json.dumps({"session_id": "sess_1", "trace_id": "trace_1", "model": "fake", "started_at": "2026-08-08T00:00:00Z"}, ensure_ascii=False),
-            event="metadata", id="1",
+            json.dumps(
+                {
+                    "session_id": "sess_1",
+                    "trace_id": "trace_1",
+                    "model": "fake",
+                    "started_at": "2026-08-08T00:00:00Z",
+                },
+                ensure_ascii=False,
+            ),
+            event="metadata",
+            id="1",
         )
         tokens = ["你", "好", "，", "世界"]
         for i, tok in enumerate(tokens, start=2):
             if await request.is_disconnected():
                 return
-            yield ServerSentEvent(json.dumps({"text": tok}, ensure_ascii=False), event="token", id=str(i))
-        yield ServerSentEvent(json.dumps({"citation_id": "D1-C1", "source_name": "runbook.md", "page_number": 1}, ensure_ascii=False), event="citation", id="6")
-        yield ServerSentEvent(json.dumps({"resource_url": "/api/v1/chat/sess_1", "duration_ms": 42}), event="done", id="7")
+            yield ServerSentEvent(
+                json.dumps({"text": tok}, ensure_ascii=False), event="token", id=str(i)
+            )
+        yield ServerSentEvent(
+            json.dumps(
+                {"citation_id": "D1-C1", "source_name": "runbook.md", "page_number": 1},
+                ensure_ascii=False,
+            ),
+            event="citation",
+            id="6",
+        )
+        yield ServerSentEvent(
+            json.dumps({"resource_url": "/api/v1/chat/sess_1", "duration_ms": 42}),
+            event="done",
+            id="7",
+        )
 
     async def on_client_close(state) -> None:
         client_closed.set()
@@ -56,7 +88,9 @@ async def chat_stream(request: Request):
     return EventSourceResponse(
         gen(),
         ping=2,  # 测试用 2s；生产配置 15s（G4 冻结值）
-        ping_message_factory=lambda: ServerSentEvent(json.dumps({"t": "hb"}), event="heartbeat"),
+        ping_message_factory=lambda: ServerSentEvent(
+            json.dumps({"t": "hb"}), event="heartbeat"
+        ),
         client_close_handler_callable=on_client_close,  # 3.4.8 要求 async 回调
     )
 
@@ -70,8 +104,14 @@ async def ops_events(task_id: str, request: Request):
         for ev in OPS_EVENTS:
             if ev["id"] <= last_id:
                 continue
-            yield ServerSentEvent(json.dumps(ev["data"]), event=ev["event"], id=str(ev["id"]))
-        yield ServerSentEvent(json.dumps({"task_id": task_id, "resource_url": "/api/v1/ops/tasks/t1"}), event="done", id=str(len(OPS_EVENTS) + 1))
+            yield ServerSentEvent(
+                json.dumps(ev["data"]), event=ev["event"], id=str(ev["id"])
+            )
+        yield ServerSentEvent(
+            json.dumps({"task_id": task_id, "resource_url": "/api/v1/ops/tasks/t1"}),
+            event="done",
+            id=str(len(OPS_EVENTS) + 1),
+        )
 
     return EventSourceResponse(gen(), ping=60)
 
@@ -85,7 +125,13 @@ async def heartbeat_probe():
         await asyncio.sleep(3)
         yield ServerSentEvent(json.dumps({"done": True}), event="done", id="2")
 
-    return EventSourceResponse(gen(), ping=1, ping_message_factory=lambda: ServerSentEvent(json.dumps({"t": "hb"}), event="heartbeat"))
+    return EventSourceResponse(
+        gen(),
+        ping=1,
+        ping_message_factory=lambda: ServerSentEvent(
+            json.dumps({"t": "hb"}), event="heartbeat"
+        ),
+    )
 
 
 def parse_sse_lines(lines: list[str]) -> list[dict]:
@@ -119,7 +165,15 @@ def main() -> None:
             chat_events = parse_sse_lines(list(resp.iter_lines()))
         names = [e["event"] for e in chat_events]
         print(f"[a] POST 聊天流事件序列: {names}")
-        assert names == ["metadata", "token", "token", "token", "token", "citation", "done"], f"事件序列不符: {names}"
+        assert names == [
+            "metadata",
+            "token",
+            "token",
+            "token",
+            "token",
+            "citation",
+            "done",
+        ], f"事件序列不符: {names}"
         assert all(isinstance(e["data"], dict) for e in chat_events), "data 非 JSON"
         assert chat_events[-1]["data"]["resource_url"].startswith("/api/v1/chat/")
         ids = [int(e["id"]) for e in chat_events]
@@ -130,7 +184,9 @@ def main() -> None:
         with client.stream("GET", "/spike/heartbeat") as resp:
             hb_events = parse_sse_lines(list(resp.iter_lines()))
         hb_seen = any(e["event"] == "heartbeat" for e in hb_events)
-        print(f"[c] heartbeat 事件出现: {hb_seen}（事件序列: {[e['event'] for e in hb_events]}）")
+        print(
+            f"[c] heartbeat 事件出现: {hb_seen}（事件序列: {[e['event'] for e in hb_events]}）"
+        )
         print(f"[c] 生产配置 15s，测试 1s；机制验证通过与否: {hb_seen}")
 
         # (b) GET 事件流 + Last-Event-ID 重放

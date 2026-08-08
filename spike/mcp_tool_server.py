@@ -2,6 +2,7 @@
 
 mcp 2.0 规范高层用法：MCPServer + add_tool + run_stdio_async。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -29,10 +30,14 @@ def calculate(expression: str) -> str:
     safe = expression.replace(" ", "")
     if not all(c in "0123456789+-*/()." for c in safe):
         raise ValueError(f"非法表达式字符: {expression}")
-    return f"{eval(safe, {'__builtins__': {}}, {}):.2f}"  # noqa: S307 — 已白名单校验
+    return f"{eval(safe, {'__builtins__': {}}, {}):.2f}"
 
 
-server.add_tool(lookup_service_owner, name="lookup_service_owner", description="按服务名查询负责人（只读）")
+server.add_tool(
+    lookup_service_owner,
+    name="lookup_service_owner",
+    description="按服务名查询负责人（只读）",
+)
 server.add_tool(calculate, name="calculate", description="安全计算器（只读）")
 
 if __name__ == "__main__":

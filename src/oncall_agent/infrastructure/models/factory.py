@@ -3,6 +3,7 @@
 - ChatModel / Embedding 走 langchain 协议；Reranker 为本项目协议（rag/rerankers.py）
 - 无 key 时一律 Fake；readiness 前置拦截，构造即校验
 """
+
 from __future__ import annotations
 
 from langchain_core.embeddings import Embeddings, FakeEmbeddings
@@ -23,13 +24,16 @@ class ModelFactory:
         s = self._settings
         if s.llm_provider == "fake":
             return FakeMessagesListChatModel(
-                responses=[AIMessage(content="{}")]  # 生成器不直接消费该模型，见 generation.py
+                responses=[
+                    AIMessage(content="{}")
+                ]  # 生成器不直接消费该模型，见 generation.py
             )
         if s.llm_provider == "openai_compatible":
             ok, reason = self.chat_readiness()
             if not ok:
                 raise ValueError(reason)
-            return ChatOpenAI(
+            # V1 验证：langchain-openai 1.x 实际字段名为 model_name/openai_api_base/openai_api_key
+            return ChatOpenAI(  # type: ignore[call-arg]
                 model_name=s.llm_model,
                 openai_api_base=s.llm_base_url,
                 openai_api_key=s.llm_api_key,
@@ -46,7 +50,8 @@ class ModelFactory:
             ok, reason = self.embedding_readiness()
             if not ok:
                 raise ValueError(reason)
-            return OpenAIEmbeddings(
+            # 1.x 实际字段名（运行验证），类型存根滞后
+            return OpenAIEmbeddings(  # type: ignore[call-arg]
                 model=s.embedding_model,
                 openai_api_base=s.embedding_base_url,
                 openai_api_key=s.embedding_api_key,

@@ -1,13 +1,11 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
+from sqlalchemy import engine_from_config, pool
 
 from alembic import context
-
 from oncall_agent.config import get_settings
-from oncall_agent.infrastructure.db.database import Base
 from oncall_agent.infrastructure.db import models  # noqa: F401 — 注册 ORM 表到 metadata
+from oncall_agent.infrastructure.db.database import Base
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -19,7 +17,9 @@ if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
 # 业务库 URL 以 Settings 为准（async URL → 同步 URL，供迁移引擎使用）
-config.set_main_option("sqlalchemy.url", get_settings().database_url.replace("+aiosqlite", ""))
+config.set_main_option(
+    "sqlalchemy.url", get_settings().database_url.replace("+aiosqlite", "")
+)
 
 target_metadata = Base.metadata
 
@@ -67,9 +67,7 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        context.configure(
-            connection=connection, target_metadata=target_metadata
-        )
+        context.configure(connection=connection, target_metadata=target_metadata)
 
         with context.begin_transaction():
             context.run_migrations()

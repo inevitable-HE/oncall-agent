@@ -1,4 +1,5 @@
 """请求级 trace_id 中间件 + JSON 结构化日志（NFR-03）。"""
+
 from __future__ import annotations
 
 import contextvars

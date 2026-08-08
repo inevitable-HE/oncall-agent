@@ -1,4 +1,5 @@
 """API 依赖装配：按 Settings 构建服务容器（挂载于 app.state，测试可注入隔离 Settings）。"""
+
 from __future__ import annotations
 
 from oncall_agent.application.ingestion_service import IngestionService
@@ -25,5 +26,10 @@ class AppContainer:
             settings, self.session_factory, self.repo, self.milvus, self.factory
         )
         self.retrieval = RetrievalService(
-            settings, self.session_factory, self.repo, self.milvus, self.factory, self.generator
+            settings,
+            self.session_factory,
+            self.repo,
+            self.milvus,
+            self.factory,
+            self.generator,
         )

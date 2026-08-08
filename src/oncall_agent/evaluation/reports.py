@@ -1,4 +1,5 @@
 """评测报告输出（JSONL + Markdown，含配置快照 NFR-07）。"""
+
 from __future__ import annotations
 
 import json
@@ -12,8 +13,11 @@ from oncall_agent.evaluation.metrics import VariantReport
 
 def git_commit() -> str:
     try:
-        out = subprocess.run(
-            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5
+        out = subprocess.run(  # noqa: PLW1510 — git 缺失时返回 unknown 而非抛错
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=5,
         )
         return out.stdout.strip() or "unknown"
     except Exception:  # noqa: BLE001
@@ -40,7 +44,9 @@ def snapshot(settings: Settings, dataset_version: str) -> dict:
     }
 
 
-def write_run_record(out_dir: Path, variant: str, snap: dict, report: VariantReport) -> Path:
+def write_run_record(
+    out_dir: Path, variant: str, snap: dict, report: VariantReport
+) -> Path:
     """EvalRun 记录：JSONL（每问题一行）。"""
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"run_{variant}_{time.strftime('%Y%m%d_%H%M%S')}.jsonl"
@@ -50,7 +56,9 @@ def write_run_record(out_dir: Path, variant: str, snap: dict, report: VariantRep
     return path
 
 
-def write_markdown(out_dir: Path, variant: str, snap: dict, report: VariantReport) -> Path:
+def write_markdown(
+    out_dir: Path, variant: str, snap: dict, report: VariantReport
+) -> Path:
     agg = report.aggregate()
     path = out_dir / f"rag_v1_{variant}_{time.strftime('%Y%m%d_%H%M%S')}.md"
     lines = [
@@ -69,7 +77,12 @@ def write_markdown(out_dir: Path, variant: str, snap: dict, report: VariantRepor
     ]
     for k, v in agg.items():
         lines.append(f"| {k} | {v if v is not None else 'N/A（无此类问题）'} |")
-    lines += ["", "## 逐问题", "", "| id | answerable | recall@k | mrr | cit-p | cit-r | 拒答正确 |"]
+    lines += [
+        "",
+        "## 逐问题",
+        "",
+        "| id | answerable | recall@k | mrr | cit-p | cit-r | 拒答正确 |",
+    ]
     lines.append("|---|---|---|---|---|---|---|")
     for r in report.results:
         lines.append(

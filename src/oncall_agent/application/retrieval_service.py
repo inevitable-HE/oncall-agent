@@ -1,4 +1,5 @@
 """RetrievalService（Spec 001 §5.2）：混合检索 → 可选重排 → context → 生成 → 引用校验。"""
+
 from __future__ import annotations
 
 import time
@@ -10,8 +11,6 @@ from oncall_agent.domain.rag import RagAnswer, RagQueryRequest, RetrievedChunkSu
 from oncall_agent.infrastructure.db.repository import DocumentRepository
 from oncall_agent.infrastructure.models.factory import ModelFactory
 from oncall_agent.infrastructure.vectorstore.milvus_repo import (
-    MODE_BM25,
-    MODE_DENSE,
     MODE_HYBRID,
     MilvusRepository,
 )
@@ -53,7 +52,9 @@ class RetrievalService:
         query = " ".join(req.query.split())  # 规范化
 
         async with self._session_factory() as db:
-            ready_versions = await self._repo.current_ready_versions(db, req.knowledge_base_id)
+            ready_versions = await self._repo.current_ready_versions(
+                db, req.knowledge_base_id
+            )
         if not ready_versions:
             return RagAnswer(
                 answer="知识库尚无 ready 文档，证据不足，无法回答。",
@@ -69,12 +70,16 @@ class RetrievalService:
             mode=mode,
             dense_top_k=self._settings.rag_dense_top_k,
             sparse_top_k=self._settings.rag_sparse_top_k,
-            output_limit=max(self._settings.rag_dense_top_k, self._settings.rag_sparse_top_k),
+            output_limit=max(
+                self._settings.rag_dense_top_k, self._settings.rag_sparse_top_k
+            ),
         )
 
         rerank_on = self._settings.reranker_enabled if rerank is None else rerank
         if rerank_on:
-            hits = await self._reranker.rerank(query, hits, self._settings.rag_rerank_top_n)
+            hits = await self._reranker.rerank(
+                query, hits, self._settings.rag_rerank_top_n
+            )
 
         top = hits[: req.top_k]
         context_text, citations = self._context_builder.build(query, top)
@@ -95,7 +100,11 @@ class RetrievalService:
                     stage=h.stage,
                     score=round(h.score, 4),
                 )
-                for h in hits[: max(self._settings.rag_dense_top_k, self._settings.rag_sparse_top_k)]
+                for h in hits[
+                    : max(
+                        self._settings.rag_dense_top_k, self._settings.rag_sparse_top_k
+                    )
+                ]
             ]
 
         answer.answer = answer.answer  # 保持原样

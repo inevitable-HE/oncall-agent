@@ -2,16 +2,20 @@
 
 确定性规则（ADR-008）：幂等、状态流转、失败回滚全部确定性代码；LLM 不参与入库。
 """
+
 from __future__ import annotations
 
 import hashlib
-import os
 from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from oncall_agent.config import Settings
-from oncall_agent.domain.documents import DocumentEntity, DocumentVersionEntity, DocumentVersionStatus
+from oncall_agent.domain.documents import (
+    DocumentEntity,
+    DocumentVersionEntity,
+    DocumentVersionStatus,
+)
 from oncall_agent.domain.rag import Chunk, UploadResult
 from oncall_agent.infrastructure.db.repository import DocumentRepository
 from oncall_agent.infrastructure.models.factory import ModelFactory
@@ -37,17 +41,25 @@ class IngestionService:
         self._milvus = milvus
         self._factory = factory
 
-    async def ingest(self, filename: str, content: bytes, kb_id: str, force: bool = False) -> UploadResult:
+    async def ingest(
+        self, filename: str, content: bytes, kb_id: str, force: bool = False
+    ) -> UploadResult:
         # 1. 校验（扩展名 + 魔数 + 大小）
         ext = validate_file(filename, content, self._settings.document_max_size_mb)
         if kb_id != self._settings.kb_default:
-            raise DocumentParseError(f"知识库不存在: {kb_id}（P0 仅支持 {self._settings.kb_default}）")
+            raise DocumentParseError(
+                f"知识库不存在: {kb_id}（P0 仅支持 {self._settings.kb_default}）"
+            )
         content_hash = hashlib.sha256(content).hexdigest()
 
         # 2. 幂等判定（ADR-008：同 KB 同哈希默认跳过，force 重建）
         async with self._session_factory() as db:
             existing = await self._repo.find_version_by_hash(db, kb_id, content_hash)
-            if existing is not None and existing.status == DocumentVersionStatus.READY and not force:
+            if (
+                existing is not None
+                and existing.status == DocumentVersionStatus.READY
+                and not force
+            ):
                 doc = await self._repo.get_document(db, existing.document_id)
                 return UploadResult(
                     document_id=doc.document_id if doc else existing.document_id,
@@ -107,7 +119,7 @@ class IngestionService:
                 try:
                     embedding_model = self._factory.build_embedding_model()
                     vectors = await embedding_model.aembed_documents(texts)
-                except Exception as e:  # noqa: BLE001
+                except Exception as e:
                     raise EmbeddingFailedError(f"Embedding 失败: {e}") from e
 
                 # 7. Milvus 入库（dense + 服务端 BM25 sparse）
@@ -134,12 +146,19 @@ class IngestionService:
                 # 8. 原子切 ready + 更新当前版本（先新后旧，引用不断档）
                 stage = "commit"
                 await self._repo.set_version_status(
-                    db, version.version_id, DocumentVersionStatus.READY, chunk_count=len(chunks)
+                    db,
+                    version.version_id,
+                    DocumentVersionStatus.READY,
+                    chunk_count=len(chunks),
                 )
                 old_current = doc.current_version_id
-                await self._repo.set_current_version(db, doc.document_id, version.version_id)
+                await self._repo.set_current_version(
+                    db, doc.document_id, version.version_id
+                )
                 if old_current and old_current != version.version_id:
-                    await self._repo.set_version_status(db, old_current, DocumentVersionStatus.SUPERSEDED)
+                    await self._repo.set_version_status(
+                        db, old_current, DocumentVersionStatus.SUPERSEDED
+                    )
                 await db.commit()
 
                 return UploadResult(
@@ -148,13 +167,16 @@ class IngestionService:
                     status=DocumentVersionStatus.READY,
                     chunk_count=len(chunks),
                 )
-            except Exception as e:  # noqa: BLE001 — 失败记录阶段并置 failed，不残留 ready
+            except Exception as e:
                 try:
                     await self._repo.set_version_status(
-                        db, version.version_id, DocumentVersionStatus.FAILED, error=f"{stage}: {e}"
+                        db,
+                        version.version_id,
+                        DocumentVersionStatus.FAILED,
+                        error=f"{stage}: {e}",
                     )
                     await db.commit()
-                except Exception:  # noqa: BLE001 — 状态回写失败不影响原始错误
+                except Exception:  # noqa: BLE001, S110 — 状态回写失败不影响原始错误
                     pass
                 if isinstance(e, Exception):
                     raise

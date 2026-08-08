@@ -3,6 +3,7 @@
 流程：独立临时环境（DB/Milvus/上传目录）→ 按 dataset.setup 顺序入库 →
 四变体逐一跑黄金问题 → 指标 + 报告（JSONL + MD，含配置快照 NFR-07）。
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -19,35 +20,48 @@ from oncall_agent.evaluation.reports import snapshot, write_markdown, write_run_
 from oncall_agent.infrastructure.db.database import init_db, make_session_factory
 from oncall_agent.infrastructure.db.repository import DocumentRepository
 from oncall_agent.infrastructure.models.factory import ModelFactory
-from oncall_agent.infrastructure.vectorstore.milvus_repo import MODE_BM25, MODE_DENSE, MODE_HYBRID, MilvusRepository
+from oncall_agent.infrastructure.vectorstore.milvus_repo import (
+    MODE_BM25,
+    MODE_DENSE,
+    MODE_HYBRID,
+    MilvusRepository,
+)
 
-VARIANTS = {
-    "A": {"mode": MODE_DENSE, "rerank": False},
-    "B": {"mode": MODE_BM25, "rerank": False},
-    "C": {"mode": MODE_HYBRID, "rerank": False},
-    "D": {"mode": MODE_HYBRID, "rerank": True},
+VARIANTS: dict[str, tuple[str, bool]] = {
+    "A": (MODE_DENSE, False),
+    "B": (MODE_BM25, False),
+    "C": (MODE_HYBRID, False),
+    "D": (MODE_HYBRID, True),
 }
 
 
 class EvalRunner:
-    def __init__(self, dataset_dir: Path, variants: list[str], out_dir: Path, limit: int = 0) -> None:
+    def __init__(
+        self, dataset_dir: Path, variants: list[str], out_dir: Path, limit: int = 0
+    ) -> None:
         self.dataset_dir = dataset_dir
         self.variants = variants
         self.out_dir = out_dir
         self.limit = limit
-        self.dataset = json.loads((dataset_dir / "dataset.json").read_text(encoding="utf-8"))
+        self.dataset = json.loads(
+            (dataset_dir / "dataset.json").read_text(encoding="utf-8")
+        )
         self.questions = self._load_questions()
 
     def _load_questions(self) -> list[dict]:
         lines = [
             json.loads(line)
-            for line in (self.dataset_dir / "questions.jsonl").read_text(encoding="utf-8").splitlines()
+            for line in (self.dataset_dir / "questions.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
             if line.strip()
         ]
         return lines[: self.limit] if self.limit else lines
 
     async def _run(self) -> dict[str, VariantReport]:
-        work = (self.out_dir / ".." / "eval_tmp").resolve() / time.strftime("%Y%m%d_%H%M%S")
+        work = (self.out_dir / ".." / "eval_tmp").resolve() / time.strftime(
+            "%Y%m%d_%H%M%S"
+        )
         work.mkdir(parents=True, exist_ok=True)
         settings = Settings(
             database_url=f"sqlite+aiosqlite:///{work / 'eval.db'}",
@@ -66,19 +80,30 @@ class EvalRunner:
 
         # 按 setup 顺序入库（v1 → force v2，验证 ADR-016 路径）
         for item in self.dataset["setup"]:
-            content = (self.dataset_dir.parents[2] / "knowledge" / item["file"]).read_bytes()  # data/knowledge
-            await ingestion.ingest(item["title"], content, self.dataset["kb"], force=item.get("force", False))
+            content = (
+                self.dataset_dir.parents[2] / "knowledge" / item["file"]
+            ).read_bytes()  # data/knowledge
+            await ingestion.ingest(
+                item["title"],
+                content,
+                self.dataset["kb"],
+                force=item.get("force", False),
+            )
 
         reports: dict[str, VariantReport] = {}
         for variant in self.variants:
-            conf = VARIANTS[variant]
+            mode, rerank = VARIANTS[variant]
             vr = VariantReport(variant=variant)
             for q in self.questions:
                 start = time.monotonic()
                 ans = await retrieval.query(
-                    RagQueryRequest(query=q["question"], knowledge_base_id=self.dataset["kb"], debug=True),
-                    mode=conf["mode"],
-                    rerank=conf["rerank"],
+                    RagQueryRequest(
+                        query=q["question"],
+                        knowledge_base_id=self.dataset["kb"],
+                        debug=True,
+                    ),
+                    mode=mode,
+                    rerank=rerank,
                 )
                 latency_ms = (time.monotonic() - start) * 1000
                 # 检索阶段文档序（去重）与引用文档序

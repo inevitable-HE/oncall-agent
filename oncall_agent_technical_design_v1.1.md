@@ -712,6 +712,7 @@ class OpsPlanStep(BaseModel):
     risk_level: str
     requires_approval: bool
 
+
 class OpsPlan(BaseModel):
     objective: str
     steps: list[OpsPlanStep]
@@ -782,6 +783,7 @@ Reporter 从结构化状态生成答辩友好的报告，并明确区分：已�
 ```python
 class OpsTool(Protocol):
     metadata: ToolMetadata
+
     async def invoke(self, input: BaseModel, context: ToolContext) -> BaseModel: ...
 ```
 

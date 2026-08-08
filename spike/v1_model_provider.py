@@ -6,19 +6,20 @@
 (c) 无真实 key 时应用可启动、/health/ready 标记 degraded 而非崩溃
 (d) 记录 openai_compatible 端点结论（LangChain 1.x 字段名）
 """
+
 from __future__ import annotations
 
 from fastapi import FastAPI
-from pydantic import BaseModel, Field
-
 from langchain_core.language_models import BaseChatModel
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
+from pydantic import BaseModel, Field
 
 
 class RagAnswerSchema(BaseModel):
     """与设计 §8.4 RagAnswer 同构的最小结构化输出 Schema。"""
+
     answer: str = Field(description="回答")
     insufficient_evidence: bool = Field(description="证据是否不足")
 
@@ -113,7 +114,11 @@ def main() -> None:
     assert isinstance(parsed, RagAnswerSchema), "结构化输出未解析为 Pydantic 对象"
 
     # (c) 无 key 时 degraded 而非崩溃
-    factory_no_key = ModelFactory(provider="openai_compatible", model_name="deepseek-chat", base_url="https://api.deepseek.com/v1")
+    factory_no_key = ModelFactory(
+        provider="openai_compatible",
+        model_name="deepseek-chat",
+        base_url="https://api.deepseek.com/v1",
+    )
     ok, detail = factory_no_key.readiness()
     print(f"[c] 无 key readiness: ok={ok} detail={detail!r}")
     assert ok is False, "无 key 时应为 degraded"
@@ -141,7 +146,9 @@ def main() -> None:
     # 真实模型的原生结构化输出链可无网络构建（证明 with_structured_output 已实现）
     real_model = factory_real.build_chat_model()
     real_chain = real_model.with_structured_output(RagAnswerSchema, method="json_mode")
-    print(f"[d] ChatOpenAI.with_structured_output 链构建成功: {type(real_chain).__name__}")
+    print(
+        f"[d] ChatOpenAI.with_structured_output 链构建成功: {type(real_chain).__name__}"
+    )
     print(
         "[d] 结论: LangChain 1.x 字段名 model_name / openai_api_key / openai_api_base；"
         "openai_compatible 兼容 DeepSeek/Qwen/豆包系 base_url 端点；"

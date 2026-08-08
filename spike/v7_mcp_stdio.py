@@ -5,14 +5,15 @@
 (b) 调用成功返回结构化结果
 (c) 关闭 Server 后返回明确错误（MCP_UNAVAILABLE 降级）且进程不崩溃
 """
+
 from __future__ import annotations
 
 import asyncio
 import os
 import sys
 
-from mcp.client.stdio import StdioServerParameters, stdio_client
 from mcp.client import ClientSession
+from mcp.client.stdio import StdioServerParameters, stdio_client
 
 SERVER_SCRIPT = os.path.join(os.path.dirname(__file__), "mcp_tool_server.py")
 
@@ -29,7 +30,7 @@ async def main() -> None:
     )
 
     # (a)(b) 发现 + 调用
-    async with stdio_client(params) as (read, write):
+    async with stdio_client(params) as (read, write):  # noqa: SIM117 — 嵌套语义清晰
         async with ClientSession(read, write) as session:
             if hasattr(session, "initialize"):
                 await session.initialize()
@@ -38,7 +39,9 @@ async def main() -> None:
             print(f"[a] 发现工具: {names}")
             assert "lookup_service_owner" in names and "calculate" in names
 
-            res = await session.call_tool("lookup_service_owner", {"service": "payment-service"})
+            res = await session.call_tool(
+                "lookup_service_owner", {"service": "payment-service"}
+            )
             print(f"[b] call_tool 结果: {res}")
             text = "".join(
                 c.text for c in res.content if getattr(c, "type", "") == "text"
@@ -46,14 +49,15 @@ async def main() -> None:
             assert "支付组" in text, "工具结果不正确"
 
     # (c) 降级：Server 不可用 → 明确错误，进程存活
-    bad = StdioServerParameters(command=sys.executable, args=["-c", "import sys; sys.exit(1)"])
+    bad = StdioServerParameters(
+        command=sys.executable, args=["-c", "import sys; sys.exit(1)"]
+    )
     degraded = False
     try:
-        async with stdio_client(bad) as (r, w):
-            async with ClientSession(r, w) as session:
-                if hasattr(session, "initialize"):
-                    await session.initialize()
-                await session.list_tools()
+        async with stdio_client(bad) as (r, w), ClientSession(r, w) as session:
+            if hasattr(session, "initialize"):
+                await session.initialize()
+            await session.list_tools()
     except Exception as e:  # noqa: BLE001 — 验证目标是"明确错误 + 不崩溃"
         degraded = True
         print(f"[c] Server 不可用时降级错误: {type(e).__name__}: {str(e)[:100]}")
