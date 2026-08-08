@@ -25,6 +25,7 @@ from pymilvus import (
 
 from oncall_agent.config import Settings
 from oncall_agent.domain.rag import Chunk
+from oncall_agent.rag.tokenize import segment_for_bm25
 from oncall_agent.shared.errors import VectorStoreUnavailableError
 
 
@@ -77,7 +78,9 @@ class MilvusRepository:
                     FieldSchema(name="knowledge_base_id", dtype=DataType.VARCHAR, max_length=64),
                     FieldSchema(name="document_id", dtype=DataType.VARCHAR, max_length=64),
                     FieldSchema(name="version_id", dtype=DataType.VARCHAR, max_length=64),
-                    FieldSchema(name="content", dtype=DataType.VARCHAR, max_length=16384, enable_analyzer=True),
+                    FieldSchema(name="content", dtype=DataType.VARCHAR, max_length=16384),
+                    # 预分词字段：jieba 分词空格拼接后由 standard analyzer 切分（ADR-014 注记）
+                    FieldSchema(name="content_seg", dtype=DataType.VARCHAR, max_length=16384, enable_analyzer=True),
                     FieldSchema(name="content_hash", dtype=DataType.VARCHAR, max_length=64),
                     FieldSchema(name="source_name", dtype=DataType.VARCHAR, max_length=512),
                     FieldSchema(name="page_number", dtype=DataType.INT64),
@@ -91,9 +94,9 @@ class MilvusRepository:
                     Function(
                         name="bm25_fn",
                         function_type=FunctionType.BM25,
-                        input_field_names=["content"],
+                        input_field_names=["content_seg"],
                         output_field_names=["sparse"],
-                        params={"analyzer_params": {"type": "english"}},
+                        params={"analyzer_params": {"type": "standard"}},
                     )
                 ],
             )
@@ -123,6 +126,7 @@ class MilvusRepository:
                 "document_id": c.document_id,
                 "version_id": c.version_id,
                 "content": c.content,
+                "content_seg": segment_for_bm25(c.content),
                 "content_hash": c.content_hash,
                 "source_name": c.source_name,
                 "page_number": c.page_number or 0,  # 约定：0 = 无页码（Lite 不接受 INT64 None）
@@ -192,7 +196,7 @@ class MilvusRepository:
             if mode == MODE_BM25:
                 res = client.search(
                     collection_name=self._collection,
-                    data=[query_text],  # V5：full-text 检索 data 需 list 形式
+                    data=[segment_for_bm25(query_text)],  # 查询端同样预分词（与索引一致）
                     anns_field="sparse",
                     filter=expr,
                     limit=sparse_top_k,
@@ -209,7 +213,7 @@ class MilvusRepository:
                 filter=expr,
             )
             req_bm25 = AnnSearchRequest(
-                data=[query_text],
+                data=[segment_for_bm25(query_text)],  # 查询端同样预分词（与索引一致）
                 anns_field="sparse",
                 param={"metric_type": "BM25", "params": {}},
                 limit=sparse_top_k,

@@ -5,9 +5,8 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
-import os
-import shutil
 import time
 from pathlib import Path
 
@@ -37,24 +36,26 @@ class EvalRunner:
         self.out_dir = out_dir
         self.limit = limit
         self.dataset = json.loads((dataset_dir / "dataset.json").read_text(encoding="utf-8"))
-        self.questions = [
-            json.loads(line) for line in (dataset_dir / "questions.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()
-        ][:limit] if limit else [
-            json.loads(line) for line in (dataset_dir / "questions.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()
-        ]
+        self.questions = self._load_questions()
 
-    def _fresh_environment(self) -> tuple[Settings, IngestionService, RetrievalService]:
-        work = Path(self.out_dir) / ".." / "eval_tmp"
-        work = work.resolve() / time.strftime("%Y%m%d_%H%M%S")
+    def _load_questions(self) -> list[dict]:
+        lines = [
+            json.loads(line)
+            for line in (self.dataset_dir / "questions.jsonl").read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        return lines[: self.limit] if self.limit else lines
+
+    async def _run(self) -> dict[str, VariantReport]:
+        work = (self.out_dir / ".." / "eval_tmp").resolve() / time.strftime("%Y%m%d_%H%M%S")
         work.mkdir(parents=True, exist_ok=True)
         settings = Settings(
             database_url=f"sqlite+aiosqlite:///{work / 'eval.db'}",
-            milvus_uri=str(work / "milvus"),
+            milvus_uri=str(work / "milvus.db"),  # Lite 本地 URI 必须以 .db 结尾
             upload_dir=str(work / "uploads"),
             split_strategy="structure",
         )
-        init_db_sync = __import__("asyncio").run(init_db(settings.database_url))
-        del init_db_sync
+        await init_db(settings.database_url)
         sf = make_session_factory(settings.database_url)
         factory = ModelFactory(settings)
         repo = DocumentRepository()
@@ -62,16 +63,11 @@ class EvalRunner:
         milvus.ensure_collection(settings.embedding_dim)
         ingestion = IngestionService(settings, sf, repo, milvus, factory)
         retrieval = RetrievalService(settings, sf, repo, milvus, factory)
-        return settings, ingestion, retrieval
-
-    def run(self) -> dict[str, VariantReport]:
-        settings, ingestion, retrieval = self._fresh_environment()
-        import asyncio
 
         # 按 setup 顺序入库（v1 → force v2，验证 ADR-016 路径）
         for item in self.dataset["setup"]:
-            content = (self.dataset_dir.parent.parent / "knowledge" / item["file"]).read_bytes()
-            asyncio.run(ingestion.ingest(item["title"], content, self.dataset["kb"], force=item.get("force", False)))
+            content = (self.dataset_dir.parents[2] / "knowledge" / item["file"]).read_bytes()  # data/knowledge
+            await ingestion.ingest(item["title"], content, self.dataset["kb"], force=item.get("force", False))
 
         reports: dict[str, VariantReport] = {}
         for variant in self.variants:
@@ -79,15 +75,13 @@ class EvalRunner:
             vr = VariantReport(variant=variant)
             for q in self.questions:
                 start = time.monotonic()
-                ans = asyncio.run(
-                    retrieval.query(
-                        RagQueryRequest(query=q["question"], knowledge_base_id=self.dataset["kb"], debug=True),
-                        mode=conf["mode"],
-                        rerank=conf["rerank"],
-                    )
+                ans = await retrieval.query(
+                    RagQueryRequest(query=q["question"], knowledge_base_id=self.dataset["kb"], debug=True),
+                    mode=conf["mode"],
+                    rerank=conf["rerank"],
                 )
                 latency_ms = (time.monotonic() - start) * 1000
-                # 检索阶段文档序（fusion 序去重）与引用文档序
+                # 检索阶段文档序（去重）与引用文档序
                 seen: set[str] = set()
                 retrieved_docs: list[str] = []
                 for c in ans.retrieved_chunks:
@@ -109,9 +103,12 @@ class EvalRunner:
             reports[variant] = vr
         return reports
 
+    def run(self) -> dict[str, VariantReport]:
+        return asyncio.run(self._run())
+
     def write(self, reports: dict[str, VariantReport]) -> list[Path]:
         snap = snapshot(Settings(), self.dataset["dataset_version"])
-        paths = []
+        paths: list[Path] = []
         for variant, vr in reports.items():
             paths.append(write_run_record(self.out_dir, variant, snap, vr))
             paths.append(write_markdown(self.out_dir, variant, snap, vr))
