@@ -1,16 +1,22 @@
-"""DocumentRepository：业务状态的权威持久化（ADR-015）。"""
+"""DocumentRepository / ChatRepository：业务状态的权威持久化（ADR-015）。"""
 
 from __future__ import annotations
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from oncall_agent.domain.chat import ChatMessageEntity, ChatSessionEntity
 from oncall_agent.domain.documents import (
     DocumentEntity,
     DocumentVersionEntity,
     DocumentVersionStatus,
 )
-from oncall_agent.infrastructure.db.models import DocumentORM, DocumentVersionORM
+from oncall_agent.infrastructure.db.models import (
+    ChatMessageORM,
+    ChatSessionORM,
+    DocumentORM,
+    DocumentVersionORM,
+)
 
 
 class DocumentRepository:
@@ -169,3 +175,84 @@ class DocumentRepository:
             )
         )
         return list((await db.execute(stmt)).scalars().all())
+
+
+class ChatRepository:
+    """会话与消息（业务事实源，Spec 002 状态职责表）。"""
+
+    @staticmethod
+    def _to_session(row: ChatSessionORM) -> ChatSessionEntity:
+        return ChatSessionEntity(
+            session_id=row.session_id,
+            memory_mode=row.memory_mode,
+            summary=row.summary,
+            created_at=row.created_at,
+        )
+
+    async def get_session(self, db: AsyncSession, session_id: str) -> ChatSessionEntity | None:
+        row = await db.get(ChatSessionORM, session_id)
+        return self._to_session(row) if row else None
+
+    async def create_session(self, db: AsyncSession, session: ChatSessionEntity) -> None:
+        db.add(
+            ChatSessionORM(
+                session_id=session.session_id,
+                memory_mode=session.memory_mode,
+                summary=session.summary,
+            )
+        )
+
+    async def set_memory_mode(self, db: AsyncSession, session_id: str, memory_mode: str) -> None:
+        row = await db.get(ChatSessionORM, session_id)
+        if row is None:
+            raise ValueError(f"session 不存在: {session_id}")
+        row.memory_mode = memory_mode
+
+    async def update_summary(self, db: AsyncSession, session_id: str, summary: str) -> None:
+        row = await db.get(ChatSessionORM, session_id)
+        if row is None:
+            raise ValueError(f"session 不存在: {session_id}")
+        row.summary = summary
+
+    async def append_message(self, db: AsyncSession, msg: ChatMessageEntity) -> None:
+        # seq：会话内单调递增（确定性、跨库可移植）
+        max_seq = (
+            await db.execute(
+                select(ChatMessageORM.seq)
+                .where(ChatMessageORM.session_id == msg.session_id)
+                .order_by(ChatMessageORM.seq.desc())
+                .limit(1)
+            )
+        ).scalar_one_or_none()
+        db.add(
+            ChatMessageORM(
+                message_id=msg.message_id,
+                seq=(max_seq or 0) + 1,
+                session_id=msg.session_id,
+                role=msg.role,
+                content=msg.content,
+                tool_calls_summary=msg.tool_calls_summary,
+            )
+        )
+
+    async def list_recent(self, db: AsyncSession, session_id: str, limit: int) -> list[ChatMessageEntity]:
+        """最近 N 条消息（业务事实源读取，window 记忆）。"""
+        stmt = (
+            select(ChatMessageORM)
+            .where(ChatMessageORM.session_id == session_id)
+            .order_by(ChatMessageORM.seq.desc())  # seq 自增保证插入次序稳定
+            .limit(limit)
+        )
+        rows = (await db.execute(stmt)).scalars().all()
+        rows = list(reversed(rows))  # 恢复时间正序
+        return [
+            ChatMessageEntity(
+                message_id=r.message_id,
+                session_id=r.session_id,
+                role=r.role,
+                content=r.content,
+                tool_calls_summary=r.tool_calls_summary,
+                created_at=r.created_at,
+            )
+            for r in rows
+        ]
