@@ -1,0 +1,12 @@
+{
+  "dataset_version": "v1",
+  "created_at": "2026-08-08",
+  "kb": "kb_default",
+  "setup": [
+    {"file": "payment-service-runbook-v1.md", "title": "支付服务告警处理手册.md", "force": false},
+    {"file": "payment-service-runbook-v2.md", "title": "支付服务告警处理手册.md", "force": true},
+    {"file": "order-service-handbook.md", "title": "订单服务接入手册.md", "force": false},
+    {"file": "inventory-service-handbook.md", "title": "库存服务操作手册.md", "force": false},
+    {"file": "database-pool-guide.md", "title": "数据库连接池配置指南.md", "force": false}
+  ]
+}

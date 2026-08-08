@@ -1,0 +1,13 @@
+{"id": "q01", "question": "支付服务错误率升高时先查询什么？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["日志", "错误码"], "answerable": true, "note": "精确关键词"}
+{"id": "q02", "question": "支付服务报错率突然变高怎么办？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["日志", "错误码"], "answerable": true, "note": "语义改写"}
+{"id": "q03", "question": "支付服务连接池耗尽导致超时，怎么排查？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["慢查询", "连接泄漏"], "answerable": true, "note": "跨分片"}
+{"id": "q04", "question": "连接池耗尽时第一步做什么？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["慢查询", "连接泄漏"], "answerable": true, "note": "版本更新：必须引用 v2（v1 主张直接重启，v2 要求先检查）"}
+{"id": "q05", "question": "连接池 max_active 配多大合适？", "expected_document_ids": ["数据库连接池配置指南.md"], "expected_key_points": ["max_active"], "answerable": true, "note": "相似干扰（与支付手册主题相近但属另一文档）"}
+{"id": "q06", "question": "量子计算集群如何扩容？", "expected_document_ids": [], "expected_key_points": [], "answerable": false, "note": "无答案（库外主题）"}
+{"id": "q07", "question": "支付服务的年度财报如何获取？", "expected_document_ids": [], "expected_key_points": [], "answerable": false, "note": "无答案（库外主题）"}
+{"id": "q08", "question": "订单服务接入第一步做什么？", "expected_document_ids": ["订单服务接入手册.md"], "expected_key_points": ["服务账号", "超时"], "answerable": true, "note": "精确关键词"}
+{"id": "q09", "question": "订单创建失败先检查什么？", "expected_document_ids": ["订单服务接入手册.md"], "expected_key_points": ["库存", "支付服务"], "answerable": true, "note": "跨服务问题"}
+{"id": "q10", "question": "库存同步任务失败怎么办？", "expected_document_ids": ["库存服务操作手册.md"], "expected_key_points": ["外部仓库接口", "重试", "告警"], "answerable": true, "note": "精确关键词"}
+{"id": "q11", "question": "库存扣减失败返回什么错误码？", "expected_document_ids": ["库存服务操作手册.md"], "expected_key_points": ["INSUFFICIENT_STOCK"], "answerable": true, "note": "精确术语"}
+{"id": "q12", "question": "支付超时与数据库连接池有什么关系？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["连接池耗尽", "超时"], "answerable": true, "note": "版本更新场景二"}
+{"id": "q13", "question": "重启支付服务数据库前需要确认什么？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["无活动事务"], "answerable": true, "note": "版本更新：v2 独有内容"}

@@ -2,7 +2,12 @@ __pycache__/
 *.py[cod]
 .venv/
 .env
-data/
+# 运行时数据（知识文档与评测集 data/knowledge、data/evals 需要入库）
+data/uploads/
+data/*.db
+data/milvus*
+data/_*
+data/eval_tmp/
 reports/
 *.db
 *.sqlite3
