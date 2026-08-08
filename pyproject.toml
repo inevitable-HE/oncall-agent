@@ -1,0 +1,17 @@
+[project]
+name = "oncall-agent"
+version = "0.1.0"
+description = "OnCall Agent — 企业知识问答 + 智能运维故障处理演示项目"
+requires-python = ">=3.11"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/oncall_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

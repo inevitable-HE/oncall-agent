@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+data/
+reports/
+*.db
+*.sqlite3
+.milvus*
+*.log
+.DS_Store
