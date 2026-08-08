@@ -37,6 +37,7 @@ class SearchHit:
     chunk_index: int
     page_number: int | None
     title_path: list[str]
+    content: str
     score: float
     stage: str
 
@@ -152,6 +153,7 @@ class MilvusRepository:
             chunk_index=int(entity.get("chunk_index", 0) or 0),
             page_number=entity.get("page_number") or None,
             title_path=json.loads(entity.get("title_path", "[]")),
+            content=entity.get("content", ""),
             score=float(hit.get("distance", hit.get("score", 0.0))),
             stage=stage,
         )
@@ -173,7 +175,7 @@ class MilvusRepository:
             return []
         expr = self._version_expr(ready_versions)
         output_fields = [
-            "document_id", "version_id", "source_name", "chunk_index", "page_number", "title_path",
+            "document_id", "version_id", "source_name", "chunk_index", "page_number", "title_path", "content",
         ]
         try:
             if mode == MODE_DENSE:
