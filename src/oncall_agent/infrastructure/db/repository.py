@@ -76,6 +76,17 @@ class DocumentRepository:
         row = await db.get(DocumentORM, document_id)
         return self._to_entity(row) if row else None
 
+    async def get_document_by_title(self, db: AsyncSession, kb: str, title: str) -> DocumentEntity | None:
+        """同一业务文档按 (kb, title) 识别（ADR-016：document_id 跨版本稳定）。"""
+        stmt = (
+            select(DocumentORM)
+            .where(DocumentORM.knowledge_base_id == kb, DocumentORM.title == title)
+            .order_by(DocumentORM.created_at)
+            .limit(1)
+        )
+        row = (await db.execute(stmt)).scalar_one_or_none()
+        return self._to_entity(row) if row else None
+
     async def get_version(self, db: AsyncSession, version_id: str) -> DocumentVersionEntity | None:
         row = await db.get(DocumentVersionORM, version_id)
         return self._to_version_entity(row) if row else None

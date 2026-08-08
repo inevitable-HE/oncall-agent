@@ -28,7 +28,7 @@ class DocumentVersionORM(Base):
 
     version_id: Mapped[str] = mapped_column(String(32), primary_key=True)
     document_id: Mapped[str] = mapped_column(ForeignKey("documents.document_id"), index=True)
-    content_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    content_hash: Mapped[str] = mapped_column(String(64), index=True)  # 去重判定在服务层（ADR-008）
     status: Mapped[str] = mapped_column(String(16), index=True)
     file_path: Mapped[str] = mapped_column(String(512))
     mime_type: Mapped[str] = mapped_column(String(64))

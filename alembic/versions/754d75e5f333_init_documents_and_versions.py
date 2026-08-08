@@ -44,7 +44,7 @@ def upgrade() -> None:
     sa.ForeignKeyConstraint(['document_id'], ['documents.document_id'], ),
     sa.PrimaryKeyConstraint('version_id')
     )
-    op.create_index(op.f('ix_document_versions_content_hash'), 'document_versions', ['content_hash'], unique=True)
+    op.create_index(op.f('ix_document_versions_content_hash'), 'document_versions', ['content_hash'], unique=False)
     op.create_index(op.f('ix_document_versions_document_id'), 'document_versions', ['document_id'], unique=False)
     op.create_index(op.f('ix_document_versions_status'), 'document_versions', ['status'], unique=False)
     # ### end Alembic commands ###
