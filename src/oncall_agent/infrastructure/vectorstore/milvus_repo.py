@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass
 
@@ -54,7 +55,12 @@ class MilvusRepository:
     def _get_client(self) -> MilvusClient:
         if self._client is None:
             try:
-                self._client = MilvusClient(uri=self._settings.milvus_uri)
+                uri = self._settings.milvus_uri
+                if not uri.startswith(("http://", "https://")):
+                    parent = os.path.dirname(uri)
+                    if parent and not os.path.exists(parent):
+                        os.makedirs(parent, exist_ok=True)  # Lite 本地文件需父目录存在
+                self._client = MilvusClient(uri=uri)
             except Exception as e:  # noqa: BLE001 — 归一为统一错误
                 raise VectorStoreUnavailableError(f"Milvus 连接失败: {e}") from e
         return self._client
@@ -118,7 +124,7 @@ class MilvusRepository:
                 "content": c.content,
                 "content_hash": c.content_hash,
                 "source_name": c.source_name,
-                "page_number": c.page_number,
+                "page_number": c.page_number or 0,  # 约定：0 = 无页码（Lite 不接受 INT64 None）
                 "title_path": json.dumps(c.title_path, ensure_ascii=False),
                 "chunk_index": c.chunk_index,
                 "dense": c.embedding,
@@ -144,7 +150,7 @@ class MilvusRepository:
             version_id=entity.get("version_id", ""),
             source_name=entity.get("source_name", ""),
             chunk_index=int(entity.get("chunk_index", 0) or 0),
-            page_number=entity.get("page_number"),
+            page_number=entity.get("page_number") or None,
             title_path=json.loads(entity.get("title_path", "[]")),
             score=float(hit.get("distance", hit.get("score", 0.0))),
             stage=stage,
