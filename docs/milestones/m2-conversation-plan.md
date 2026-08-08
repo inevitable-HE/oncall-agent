@@ -20,14 +20,23 @@ START → load_memory → agent_model ──┬─(有 tool_calls 且未达上�
 ```python
 class ConversationState(TypedDict):
     session_id: str
-    messages: Annotated[list[BaseMessage], add_messages]   # 图内当轮消息
-    memory: ChatMemoryContext                                # load_memory 注入（摘要+最近消息）
+    messages: Annotated[list[BaseMessage], add_messages]   # 当前 graph execution message flow（仅图内）
+    memory: ChatMemoryContext                                # load_memory 注入的上下文（只读）
     tool_call_count: Annotated[int, add]                     # 循环上限判定
     tool_events: list[ToolEvent]                             # SSE 事件缓冲（G4 schema）
     citations: list[Citation]                                # 知识工具引用汇集
     final_answer: str | None
     error: str | None
 ```
+
+**状态职责（用户冻结）**：
+
+| 状态/存储 | 职责 |
+|---|---|
+| `chat_messages`（业务库） | **业务事实源**：权威持久化，跨轮查询/记忆读取 |
+| `memory` | load_memory 注入的**上下文**（摘要+最近消息），只读 |
+| `messages` | **当前 graph execution message flow**（图内当轮消息流） |
+| checkpoint（thread_id=session_id） | **graph recovery state**（图恢复状态） |
 
 - **单次工具调用基线（ADR-017）**：无独立路由；同一图，`AGENT_MAX_TOOL_CALLS=1`（评测配置）vs 8。
 - 条件边 `route`：`tool_call_count >= max → finalize`；有 tool_calls → execute；否则 → generate_final。
@@ -41,12 +50,23 @@ class ConversationState(TypedDict):
 
 `src/oncall_agent/tools/`：
 
-- `registry.py`：`ToolRegistry.register(tool, ToolMetadata)` / `get(name)` / `validate_and_invoke(name, args)`——Pydantic schema 校验 → 调用 → 结构化结果或结构化错误（两层拦截，V4 结论）；预留 `<server>.<tool>` 命名空间（M3 MCP 接入）。
+- `registry.py`：`ToolRegistry.register(tool, ToolMetadata)` / `get(name)` / `validate_and_invoke(name, args)`——Pydantic schema 校验 → 调用 → 统一 **ToolResult**（用户冻结）；预留 `<server>.<tool>` 命名空间（M3 MCP 接入）。
 - `schemas.py`：ToolMetadata（category/side_effect/risk_level/timeout，设计 §9.3）。
+- **ToolResult 统一契约（用户冻结）**——所有工具输出必须转换为结构化结果：
+
+```python
+class ToolResult(BaseModel):
+    tool_name: str
+    status: Literal["success", "validation_error", "error", "timeout"]
+    data: dict | None = None
+    error: str | None = None
+    duration_ms: int
+    citations: list[Citation] = []   # 知识类工具携带引用
+```
 - M2 工具集（对话 Agent 只读）：
   - `query_knowledge_base`（**复用 M1 RetrievalService**，入参 {query, top_k}，输出 RagAnswer+citations）；
   - `calculate`（V4 安全计算器）；
-  - `get_service_status`（**AC-03 支撑**：按 service 读取 fixture 返回不同状态——模拟≠伪装，确定性实现，无 Simulator 引擎，属 M3 前置简化版）。
+  - `get_service_status`（**AC-03 支撑，用户冻结**：M2 为 deterministic fixture read-only tool——按 service 读取 fixture 返回不同状态，模拟≠伪装；**M3 由 Incident Simulator 替换实现但保持 Tool contract**，上层 Agent/Registry 无需改动）。
 - 对话 Agent 默认不暴露写工具（§9.3）。
 
 ### 1.4 Memory 与业务消息存储职责划分（ADR-015 / G6）
@@ -59,6 +79,7 @@ class ConversationState(TypedDict):
 - `ChatMessageRepository`：append_message / list_recent（按消息数或 token 裁剪）/ get_session / update_summary。
 - `WindowMemory`（FR-CHAT-02）：最近 `MEMORY_WINDOW_MESSAGES=12` 条或 token 上限裁剪；按 session_id 隔离（会话数据不串线，AC-04）。
 - `SummaryMemory`（FR-CHAT-03）：历史 token > `MEMORY_SUMMARY_TRIGGER_TOKENS=6000` 时摘要较早消息（结构化：已确认事实/用户目标/关键约束/未解决问题，§9.4）→ 写入 `chat_sessions.summary`，保留最近消息；**摘要失败回退 window**；摘要不是可信事实库（ADR-004）。
+- **上下文优先级（用户冻结）**：当前用户消息 > 最近 window 消息 > summary。Summary 仅用于上下文压缩，不作为事实库；对影响权限/副作用的事实必须从业务库重新读取（原则记录，M2 无副作用工具）。
 - 摘要生成：真实 LLM 路径 + **确定性摘要 Stub**（随消息变化，明示，无 key 环境/CI 用）。
 
 ### 1.5 SSE event schema 复用（G4 冻结，V6 验证形态）
