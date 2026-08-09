@@ -3,6 +3,7 @@
 - LLMDecider：真实模型 bind_tools 决策（产品路径唯一）
 - StubDecider：测试/CI 替身（明示，非产品路由；随输入变化，非硬编码）
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -28,9 +29,13 @@ class ModelDecision:
 
 
 class ModelDecider(Protocol):
-    async def decide(self, user_message: str, memory: ChatMemoryContext, registry: ToolRegistry) -> ModelDecision: ...
+    async def decide(
+        self, user_message: str, memory: ChatMemoryContext, registry: ToolRegistry
+    ) -> ModelDecision: ...
 
-    async def finalize(self, user_message: str, memory: ChatMemoryContext, observations: list[str]) -> str: ...
+    async def finalize(
+        self, user_message: str, memory: ChatMemoryContext, observations: list[str]
+    ) -> str: ...
 
 
 class StubDecider:
@@ -39,30 +44,55 @@ class StubDecider:
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
 
-    async def decide(self, user_message: str, memory: ChatMemoryContext, registry: ToolRegistry) -> ModelDecision:
-        if "手册" in user_message or "知识" in user_message or "怎么处理" in user_message:
-            return ModelDecision(
-                tool_calls=[ToolCallCandidate(name="query_knowledge_base", call_id="c1", arguments={"query": user_message})]
+    async def decide(
+        self, user_message: str, memory: ChatMemoryContext, registry: ToolRegistry
+    ) -> ModelDecision:
+        calls: list[ToolCallCandidate] = []
+        if (
+            "手册" in user_message
+            or "知识" in user_message
+            or "怎么处理" in user_message
+        ):
+            calls.append(
+                ToolCallCandidate(
+                    name="query_knowledge_base",
+                    call_id="c1",
+                    arguments={"query": user_message},
+                )
             )
         if "状态" in user_message:
             service = "order-service"
             for known in ("order", "payment", "inventory"):
                 if known in user_message:
                     service = f"{known}-service"
-            return ModelDecision(
-                tool_calls=[ToolCallCandidate(name="get_service_status", call_id="c2", arguments={"service": service})]
+            calls.append(
+                ToolCallCandidate(
+                    name="get_service_status",
+                    call_id="c2",
+                    arguments={"service": service},
+                )
             )
         if "计算" in user_message or "等于" in user_message or "加上" in user_message:
-            return ModelDecision(
-                tool_calls=[ToolCallCandidate(name="calculate", call_id="c3", arguments={"expression": user_message})]
+            calls.append(
+                ToolCallCandidate(
+                    name="calculate",
+                    call_id="c3",
+                    arguments={"expression": user_message},
+                )
             )
+        if calls:
+            return ModelDecision(tool_calls=calls)
         return ModelDecision(final_answer=self._stub_answer(user_message, memory))
 
-    async def finalize(self, user_message: str, memory: ChatMemoryContext, observations: list[str]) -> str:
+    async def finalize(
+        self, user_message: str, memory: ChatMemoryContext, observations: list[str]
+    ) -> str:
         # 循环上限安全收尾：基于已收集的工具观察回答（不崩溃）
         if observations:
             return "已到达工具调用上限，基于已有观察回答：" + observations[-1][:100]
-        return "已到达工具调用上限，暂无更多信息。" + self._stub_answer(user_message, memory)
+        return "已到达工具调用上限，暂无更多信息。" + self._stub_answer(
+            user_message, memory
+        )
 
     def _stub_answer(self, user_message: str, memory: ChatMemoryContext) -> str:
         recent = [m.content for m in memory.recent_messages[-2:]]
@@ -77,12 +107,14 @@ class LLMDecider:
         self._settings = settings
         self._factory = factory
 
-    async def decide(self, user_message: str, memory: ChatMemoryContext, registry: ToolRegistry) -> ModelDecision:
+    async def decide(
+        self, user_message: str, memory: ChatMemoryContext, registry: ToolRegistry
+    ) -> ModelDecision:
         ok, reason = self._factory.chat_readiness()
         if not ok:
             raise ValueError(reason)
         model = self._factory.build_chat_model()
-        tools = [self._as_tool(t.name, registry) for t in registry._meta.values()]  # noqa: SLF001 — 内部遍历
+        tools = [self._as_tool(t.name, registry) for t in registry._meta.values()]
         bound = model.bind_tools(tools)
         system = (
             "你是对话助手。可调用工具获取信息。工具结果以结构化形式返回，失败时基于已有信息回答。"
@@ -90,19 +122,24 @@ class LLMDecider:
         )
         resp = await bound.ainvoke([("system", system), ("human", user_message)])
         if not getattr(resp, "tool_calls", None):
-            return ModelDecision(final_answer=resp.content)
+            content = (
+                resp.content if isinstance(resp.content, str) else str(resp.content)
+            )
+            return ModelDecision(final_answer=content)
         return ModelDecision(
             tool_calls=[
                 ToolCallCandidate(
                     name=tc["name"],
-                    call_id=tc.get("id", ""),
+                    call_id=str(tc.get("id") or ""),
                     arguments=tc.get("args", {}),
                 )
                 for tc in resp.tool_calls
             ]
         )
 
-    async def finalize(self, user_message: str, memory: ChatMemoryContext, observations: list[str]) -> str:
+    async def finalize(
+        self, user_message: str, memory: ChatMemoryContext, observations: list[str]
+    ) -> str:
         ok, reason = self._factory.chat_readiness()
         if not ok:
             raise ValueError(reason)
@@ -113,12 +150,12 @@ class LLMDecider:
                 ("human", f"用户问题：{user_message}\n观察：{'；'.join(observations)}"),
             ]
         )
-        return resp.content
+        return resp.content if isinstance(resp.content, str) else str(resp.content)
 
     @staticmethod
     def _as_tool(name: str, registry: ToolRegistry) -> dict:
         meta = registry.metadata(name)
-        schema = registry._tools[name].args_schema  # noqa: SLF001 — 协议内部
+        schema = registry._tools[name].args_schema
         return {
             "name": meta.name,
             "description": f"category={meta.category}; risk={meta.risk_level}; side_effect={meta.side_effect}",

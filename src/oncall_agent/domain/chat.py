@@ -1,12 +1,13 @@
 """领域模型：会话与消息（chat_messages 为业务事实源，ADR-015）。"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class MemoryMode:

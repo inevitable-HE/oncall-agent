@@ -1,9 +1,10 @@
 """对话 Agent 工具集（全部只读，Spec 002 §2；M3 由 Simulator 替换 get_service_status 实现，契约不变）。"""
+
 from __future__ import annotations
 
 import json
-import time
 from pathlib import Path
+from typing import cast
 
 from pydantic import BaseModel, Field
 
@@ -35,12 +36,16 @@ class KnowledgeTool:
         self._retrieval = retrieval
 
     async def __call__(self, args: BaseModel) -> ToolResult:
-        req = RagQueryRequest(query=args.query, top_k=args.top_k, debug=False)
+        inp = cast(KnowledgeBaseInput, args)
+        req = RagQueryRequest(query=inp.query, top_k=inp.top_k, debug=False)
         answer = await self._retrieval.query(req)
         return ToolResult(
             tool_name="query_knowledge_base",
             status="success",
-            data={"answer": answer.answer, "insufficient_evidence": answer.insufficient_evidence},
+            data={
+                "answer": answer.answer,
+                "insufficient_evidence": answer.insufficient_evidence,
+            },
             citations=answer.citations,
         )
 
@@ -51,19 +56,24 @@ class CalculateTool:
     args_schema = CalculateInput
 
     async def __call__(self, args: BaseModel) -> ToolResult:
-        safe = args.expression.replace(" ", "")
+        inp = cast(CalculateInput, args)
+        safe = inp.expression.replace(" ", "")
         if not all(c in "0123456789+-*/()." for c in safe):
             return ToolResult(
-                tool_name="calculate", status="error", error=f"非法表达式字符: {args.expression}"
+                tool_name="calculate",
+                status="error",
+                error=f"非法表达式字符: {inp.expression}",
             )
         try:
-            value = eval(safe, {"__builtins__": {}}, {})  # noqa: S307 — 已白名单校验
+            value = eval(safe, {"__builtins__": {}}, {})
         except Exception as e:  # noqa: BLE001
-            return ToolResult(tool_name="calculate", status="error", error=f"表达式求值失败: {e}")
+            return ToolResult(
+                tool_name="calculate", status="error", error=f"表达式求值失败: {e}"
+            )
         return ToolResult(
             tool_name="calculate",
             status="success",
-            data={"result": f"{value:.{args.scale}f}"},
+            data={"result": f"{value:.{inp.scale}f}"},
         )
 
 
@@ -74,24 +84,33 @@ class ServiceStatusTool:
     args_schema = ServiceStatusInput
 
     def __init__(self, fixtures_dir: Path | None = None) -> None:
-        self._fixtures = Path(fixtures_dir) if fixtures_dir else Path("data/fixtures/services.json")
+        self._fixtures = (
+            Path(fixtures_dir) if fixtures_dir else Path("data/fixtures/services.json")
+        )
 
     async def __call__(self, args: BaseModel) -> ToolResult:
+        inp = cast(ServiceStatusInput, args)
         try:
             data = json.loads(self._fixtures.read_text(encoding="utf-8"))
         except Exception as e:  # noqa: BLE001
             return ToolResult(
-                tool_name="get_service_status", status="error", error=f"服务状态数据不可用: {e}"
+                tool_name="get_service_status",
+                status="error",
+                error=f"服务状态数据不可用: {e}",
             )
-        status = data.get(args.service)
+        status = data.get(inp.service)
         if status is None:
             return ToolResult(
                 tool_name="get_service_status",
                 status="error",
-                error=f"未知服务: {args.service}",
+                error=f"未知服务: {inp.service}",
             )
         return ToolResult(
             tool_name="get_service_status",
             status="success",
-            data={"service": args.service, "status": status["status"], "updated_at": status["updated_at"]},
+            data={
+                "service": inp.service,
+                "status": status["status"],
+                "updated_at": status["updated_at"],
+            },
         )

@@ -38,7 +38,7 @@ class ToolResult(BaseModel):
     data: dict | None = None
     error: str | None = None
     duration_ms: int
-    citations: list[Citation] = []   # 知识类工具携带引用
+    citations: list[Citation] = []  # 知识类工具携带引用
 ```
 
 **M2 工具集**（全部只读，对话 Agent 不暴露写工具）：

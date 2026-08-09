@@ -5,6 +5,7 @@
                         └─（final answer）→ generate_final
                                     → save_memory → END
 """
+
 from __future__ import annotations
 
 from operator import add
@@ -17,8 +18,6 @@ from oncall_agent.agents.conversation.decider import ModelDecider
 from oncall_agent.agents.conversation.memory import ChatMemoryContext, MemoryService
 from oncall_agent.config import Settings
 from oncall_agent.domain.rag import Citation
-from oncall_agent.infrastructure.db.repository import ChatRepository
-from oncall_agent.shared.ids import new_id
 from oncall_agent.tools.registry import ToolRegistry
 
 
@@ -58,7 +57,9 @@ def make_graph(
         return {"memory": state["memory"]}
 
     async def agent_model(state: ConversationState) -> dict:
-        decision = await decider.decide(state["user_message"], state["memory"], registry)
+        memory = state["memory"]
+        assert memory is not None, "memory 必须由 load_memory 注入"
+        decision = await decider.decide(state["user_message"], memory, registry)
         if decision.tool_calls:
             return {"pending_tool_calls": decision.tool_calls}
         return {"final_answer": decision.final_answer}
@@ -84,9 +85,15 @@ def make_graph(
                 )
                 observations.append(f"{cand.name} 校验失败: {err.error}")
                 messages.append(
-                    ToolMessage(content=f"[{cand.name}] 校验失败: {err.error}", name=cand.name, tool_call_id=cand.call_id)
+                    ToolMessage(
+                        content=f"[{cand.name}] 校验失败: {err.error}",
+                        name=cand.name,
+                        tool_call_id=cand.call_id,
+                    )
                 )
                 continue
+            if validated is None:
+                continue  # 理论不可达：validate 成功时必有 validated
             events.append(
                 ToolEvent(
                     event="tool_start",
@@ -112,7 +119,11 @@ def make_graph(
             )
             observations.append(f"{cand.name}: {result.data or result.error}")
             messages.append(
-                ToolMessage(content=f"[{cand.name}] {result.model_dump_json()}", name=cand.name, tool_call_id=cand.call_id)
+                ToolMessage(
+                    content=f"[{cand.name}] {result.model_dump_json()}",
+                    name=cand.name,
+                    tool_call_id=cand.call_id,
+                )
             )
         return {
             "tool_events": events,
@@ -124,14 +135,22 @@ def make_graph(
 
     def route_after_model(state: ConversationState) -> str:
         if state["pending_tool_calls"]:
-            return "limit" if state["tool_call_count"] >= settings.agent_max_tool_calls else "tool"
+            return (
+                "limit"
+                if state["tool_call_count"] >= settings.agent_max_tool_calls
+                else "tool"
+            )
         return "final"
 
     async def generate_final(state: ConversationState) -> dict:
         return {"final_answer": state["final_answer"] or "（无回答）"}
 
     async def finalize(state: ConversationState) -> dict:
-        answer = await decider.finalize(state["user_message"], state["memory"], state["observations"])
+        memory = state["memory"]
+        assert memory is not None, "memory 必须由 load_memory 注入"
+        answer = await decider.finalize(
+            state["user_message"], memory, state["observations"]
+        )
         return {"final_answer": answer}
 
     async def save_memory(state: ConversationState) -> dict:

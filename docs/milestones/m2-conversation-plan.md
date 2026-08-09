@@ -20,11 +20,13 @@ START → load_memory → agent_model ──┬─(有 tool_calls 且未达上�
 ```python
 class ConversationState(TypedDict):
     session_id: str
-    messages: Annotated[list[BaseMessage], add_messages]   # 当前 graph execution message flow（仅图内）
-    memory: ChatMemoryContext                                # load_memory 注入的上下文（只读）
-    tool_call_count: Annotated[int, add]                     # 循环上限判定
-    tool_events: list[ToolEvent]                             # SSE 事件缓冲（G4 schema）
-    citations: list[Citation]                                # 知识工具引用汇集
+    messages: Annotated[
+        list[BaseMessage], add_messages
+    ]  # 当前 graph execution message flow（仅图内）
+    memory: ChatMemoryContext  # load_memory 注入的上下文（只读）
+    tool_call_count: Annotated[int, add]  # 循环上限判定
+    tool_events: list[ToolEvent]  # SSE 事件缓冲（G4 schema）
+    citations: list[Citation]  # 知识工具引用汇集
     final_answer: str | None
     error: str | None
 ```
@@ -61,7 +63,7 @@ class ToolResult(BaseModel):
     data: dict | None = None
     error: str | None = None
     duration_ms: int
-    citations: list[Citation] = []   # 知识类工具携带引用
+    citations: list[Citation] = []  # 知识类工具携带引用
 ```
 - M2 工具集（对话 Agent 只读）：
   - `query_knowledge_base`（**复用 M1 RetrievalService**，入参 {query, top_k}，输出 RagAnswer+citations）；

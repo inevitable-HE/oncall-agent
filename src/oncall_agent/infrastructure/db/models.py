@@ -52,9 +52,11 @@ class ChatSessionORM(Base):
     memory_mode: Mapped[str] = mapped_column(String(16), default="summary")
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, default=datetime.utcnow, onupdate=datetime.utcnow
+    )
 
-    messages: Mapped[list["ChatMessageORM"]] = relationship(
+    messages: Mapped[list[ChatMessageORM]] = relationship(
         back_populates="session", order_by="ChatMessageORM.created_at"
     )
 
@@ -63,8 +65,12 @@ class ChatMessageORM(Base):
     __tablename__ = "chat_messages"
 
     message_id: Mapped[str] = mapped_column(String(32), primary_key=True)
-    seq: Mapped[int] = mapped_column(Integer)  # 稳定插入次序（Repository 按会话计算，跨库可移植）
-    session_id: Mapped[str] = mapped_column(ForeignKey("chat_sessions.session_id"), index=True)
+    seq: Mapped[int] = mapped_column(
+        Integer
+    )  # 稳定插入次序（Repository 按会话计算，跨库可移植）
+    session_id: Mapped[str] = mapped_column(
+        ForeignKey("chat_sessions.session_id"), index=True
+    )
     role: Mapped[str] = mapped_column(String(16))
     content: Mapped[str] = mapped_column(Text)
     tool_calls_summary: Mapped[str | None] = mapped_column(Text, nullable=True)

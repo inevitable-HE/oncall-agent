@@ -189,11 +189,15 @@ class ChatRepository:
             created_at=row.created_at,
         )
 
-    async def get_session(self, db: AsyncSession, session_id: str) -> ChatSessionEntity | None:
+    async def get_session(
+        self, db: AsyncSession, session_id: str
+    ) -> ChatSessionEntity | None:
         row = await db.get(ChatSessionORM, session_id)
         return self._to_session(row) if row else None
 
-    async def create_session(self, db: AsyncSession, session: ChatSessionEntity) -> None:
+    async def create_session(
+        self, db: AsyncSession, session: ChatSessionEntity
+    ) -> None:
         db.add(
             ChatSessionORM(
                 session_id=session.session_id,
@@ -202,13 +206,17 @@ class ChatRepository:
             )
         )
 
-    async def set_memory_mode(self, db: AsyncSession, session_id: str, memory_mode: str) -> None:
+    async def set_memory_mode(
+        self, db: AsyncSession, session_id: str, memory_mode: str
+    ) -> None:
         row = await db.get(ChatSessionORM, session_id)
         if row is None:
             raise ValueError(f"session 不存在: {session_id}")
         row.memory_mode = memory_mode
 
-    async def update_summary(self, db: AsyncSession, session_id: str, summary: str) -> None:
+    async def update_summary(
+        self, db: AsyncSession, session_id: str, summary: str
+    ) -> None:
         row = await db.get(ChatSessionORM, session_id)
         if row is None:
             raise ValueError(f"session 不存在: {session_id}")
@@ -235,7 +243,9 @@ class ChatRepository:
             )
         )
 
-    async def list_recent(self, db: AsyncSession, session_id: str, limit: int) -> list[ChatMessageEntity]:
+    async def list_recent(
+        self, db: AsyncSession, session_id: str, limit: int
+    ) -> list[ChatMessageEntity]:
         """最近 N 条消息（业务事实源读取，window 记忆）。"""
         stmt = (
             select(ChatMessageORM)

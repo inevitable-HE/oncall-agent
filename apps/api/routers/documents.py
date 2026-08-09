@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, Form, Request, UploadFile
 
 from oncall_agent.shared.errors import DocumentNotFoundError
 
@@ -24,9 +24,10 @@ async def upload_document(
 
 
 @router.get("")
-async def list_documents(request: Request, knowledge_base_id: str = "kb_default") -> dict:
+async def list_documents(
+    request: Request, knowledge_base_id: str = "kb_default"
+) -> dict:
     """文档列表（Spec 001 §4.2）。"""
-    import asyncio
 
     c = request.app.state.container
 
@@ -52,7 +53,6 @@ async def list_documents(request: Request, knowledge_base_id: str = "kb_default"
 @router.get("/{document_id}")
 async def get_document(request: Request, document_id: str) -> dict:
     """文档详情 + 版本列表（Spec 001 §4.3，ADR-016 演示）。"""
-    import asyncio
 
     c = request.app.state.container
 
@@ -82,7 +82,6 @@ async def get_document(request: Request, document_id: str) -> dict:
 @router.get("/{document_id}/versions")
 async def list_versions(request: Request, document_id: str) -> dict:
     """版本列表（Spec 001 §4.3）。"""
-    import asyncio
 
     c = request.app.state.container
 
