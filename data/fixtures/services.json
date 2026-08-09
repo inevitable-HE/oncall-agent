@@ -1,0 +1,5 @@
+{
+  "order-service": {"status": "healthy", "updated_at": "2026-08-09T08:00:00Z"},
+  "payment-service": {"status": "degraded", "updated_at": "2026-08-09T08:05:00Z", "note": "错误率升高，见告警处理手册"},
+  "inventory-service": {"status": "healthy", "updated_at": "2026-08-09T08:00:00Z"}
+}
