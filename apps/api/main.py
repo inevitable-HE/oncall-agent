@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from apps.api.dependencies import AppContainer
-from apps.api.routers import chat, documents, health, rag
+from apps.api.routers import chat, documents, health, ops, rag
 from oncall_agent.config import Settings
 from oncall_agent.shared.errors import OnCallError
 from oncall_agent.shared.trace import AsgiTraceMiddleware, get_trace_id
@@ -24,6 +24,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(documents.router)
     app.include_router(rag.router)
     app.include_router(chat.router)
+    app.include_router(ops.router)
     app.include_router(health.router)
 
     # ---- 统一错误体系（Spec 001 §6：envelope {error:{code,message,trace_id}}）----
