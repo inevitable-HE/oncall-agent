@@ -56,6 +56,15 @@ class Settings(BaseSettings):
     split_overlap_tokens: int = 150
     split_chars_per_token: int = 4
 
+    # MEMORY_*（FR-CHAT-02/03）
+    memory_mode: str = "summary"  # window | summary（新会话默认）
+    memory_window_messages: int = 12
+    memory_window_tokens: int = 4000
+    memory_summary_trigger_tokens: int = 6000
+
+    # AGENT_*
+    agent_max_tool_calls: int = 8
+
     # DOCUMENT_*
     document_max_size_mb: int = 20
     upload_dir: str = "./data/uploads"
