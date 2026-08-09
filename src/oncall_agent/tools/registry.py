@@ -40,30 +40,37 @@ class ToolRegistry:
     def metadata(self, name: str) -> ToolMetadata:
         return self._meta[name]
 
-    async def validate_and_invoke(self, name: str, args: dict) -> ToolResult:
-        """校验 → 执行（超时守卫）→ 统一 ToolResult（四态，不抛异常）。"""
-        start = time.monotonic()
+    async def validate(self, name: str, args: dict) -> tuple[BaseModel | None, ToolResult | None]:
+        """校验阶段：通过返回 (validated, None)；失败返回 (None, ToolResult[validation_error])。
+
+        拆分目的（实现约束 1）：tool_start 事件必须在校验通过、实际执行前发射——
+        图节点先 validate，通过后才发 tool_start 并 execute。
+        """
         tool = self._tools.get(name)
+        if tool is None:
+            return None, ToolResult(
+                tool_name=name, status="validation_error", error=f"TOOL_NOT_FOUND: {name}"
+            )
+        try:
+            validated = tool.args_schema.model_validate(args)
+            return validated, None
+        except ValidationError as e:
+            errors: list[ErrorDetails] = e.errors(include_url=False)
+            return None, ToolResult(
+                tool_name=name,
+                status="validation_error",
+                error="; ".join(f"{err.get('loc')}: {err.get('msg')}" for err in errors),
+            )
+
+    async def execute(self, name: str, validated: BaseModel) -> ToolResult:
+        """执行阶段（超时守卫）→ 统一 ToolResult（四态，不抛异常）。"""
+        start = time.monotonic()
+        tool = self._tools[name]
 
         def _finish(result: ToolResult) -> ToolResult:
             result.duration_ms = int((time.monotonic() - start) * 1000)
             return result
 
-        if tool is None:
-            return _finish(
-                ToolResult(tool_name=name, status="validation_error", error=f"TOOL_NOT_FOUND: {name}")
-            )
-        try:
-            validated = tool.args_schema.model_validate(args)
-        except ValidationError as e:
-            errors: list[ErrorDetails] = e.errors(include_url=False)
-            return _finish(
-                ToolResult(
-                    tool_name=name,
-                    status="validation_error",
-                    error="; ".join(f"{err.get('loc')}: {err.get('msg')}" for err in errors),
-                )
-            )
         try:
             result = await asyncio.wait_for(
                 tool(validated), timeout=self._meta[name].timeout_seconds
@@ -73,3 +80,10 @@ class ToolRegistry:
             return _finish(ToolResult(tool_name=name, status="timeout", error="TOOL_TIMEOUT"))
         except Exception as e:  # noqa: BLE001 — 工具内部错误归一为结构化 error
             return _finish(ToolResult(tool_name=name, status="error", error=str(e)))
+
+    async def validate_and_invoke(self, name: str, args: dict) -> ToolResult:
+        """校验 → 执行 → 统一 ToolResult（便捷入口，测试/无 SSE 场景）。"""
+        validated, err = await self.validate(name, args)
+        if err is not None:
+            return err
+        return await self.execute(name, validated)
