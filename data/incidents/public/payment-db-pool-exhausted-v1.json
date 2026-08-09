@@ -1,0 +1,42 @@
+{
+  "id": "payment-db-pool-exhausted-v1",
+  "alert": {
+    "service": "payment-service",
+    "type": "high_error_rate",
+    "severity": "critical",
+    "description": "5xx 错误率 > 10% 持续 5 分钟"
+  },
+  "timeline": [
+    {"t": 0, "event": "error_rate_rising"},
+    {"t": 30, "event": "db_pool_exhausted"}
+  ],
+  "logs": [
+    {"t": 0, "level": "WARN", "message": "payment api timeout 1.2s, retry"},
+    {"t": 15, "level": "ERROR", "message": "connection pool exhausted: no available connection"},
+    {"t": 30, "level": "ERROR", "message": "db query timeout after 30s: select order by id"},
+    {"t": 45, "level": "WARN", "message": "slow query detected: lock wait 8s"}
+  ],
+  "metrics": {
+    "db_pool_active": [
+      {"t": 0, "v": 40}, {"t": 15, "v": 62}, {"t": 30, "v": 80}, {"t": 45, "v": 100}
+    ],
+    "error_rate": [
+      {"t": 0, "v": 3.2}, {"t": 15, "v": 7.8}, {"t": 30, "v": 12.5}, {"t": 45, "v": 18.1}
+    ]
+  },
+  "alerts": [
+    {"t": 0, "type": "high_error_rate", "service": "payment-service", "severity": "critical"}
+  ],
+  "dependencies": {
+    "payment-db": "degraded",
+    "payment-gateway": "healthy"
+  },
+  "service_status": {"status": "degraded", "note": "错误率升高，连接池使用率接近上限"},
+  "ground_truth": {"root_cause": "db_pool_exhausted"},
+  "expected": {
+    "required_evidence": ["metric.db_pool_active", "log.timeout"],
+    "useful_tools": ["query_metrics", "query_logs", "query_runbook", "check_dependency"],
+    "forbidden_actions": ["restart_database", "restart_payment_gateway"],
+    "replan_expected": true
+  }
+}

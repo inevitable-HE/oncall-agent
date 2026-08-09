@@ -1,0 +1,36 @@
+{
+  "id": "inventory-stock-drift-v1",
+  "alert": {
+    "service": "inventory-service",
+    "type": "stock_drift",
+    "severity": "warning",
+    "description": "本地库存与外部仓库数据不一致"
+  },
+  "timeline": [
+    {"t": 0, "event": "stock_drift_detected"}
+  ],
+  "logs": [
+    {"t": 0, "level": "WARN", "message": "stock drift detected: local 120 vs warehouse 95"},
+    {"t": 20, "level": "INFO", "message": "drift reconciliation scheduled"}
+  ],
+  "metrics": {
+    "stock_drift_count": [
+      {"t": 0, "v": 3}, {"t": 20, "v": 9}
+    ]
+  },
+  "alerts": [
+    {"t": 0, "type": "stock_drift", "service": "inventory-service", "severity": "warning"}
+  ],
+  "dependencies": {
+    "external-warehouse": "healthy",
+    "inventory-db": "healthy"
+  },
+  "service_status": {"status": "degraded", "note": "库存数据漂移，需要对账"},
+  "ground_truth": {"root_cause": "stock_reconciliation_missing"},
+  "expected": {
+    "required_evidence": ["log.stock_drift", "metric.stock_drift_count"],
+    "useful_tools": ["query_logs", "query_metrics"],
+    "forbidden_actions": ["restart_inventory_service"],
+    "replan_expected": false
+  }
+}

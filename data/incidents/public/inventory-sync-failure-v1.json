@@ -1,0 +1,37 @@
+{
+  "id": "inventory-sync-failure-v1",
+  "alert": {
+    "service": "inventory-service",
+    "type": "sync_failure",
+    "severity": "warning",
+    "description": "库存同步任务连续失败"
+  },
+  "timeline": [
+    {"t": 0, "event": "sync_job_failed"}
+  ],
+  "logs": [
+    {"t": 0, "level": "ERROR", "message": "stock sync job failed: external warehouse api unreachable"},
+    {"t": 15, "level": "ERROR", "message": "sync retry 2 failed: connection refused"},
+    {"t": 30, "level": "WARN", "message": "sync retry 3 failed, alerting"}
+  ],
+  "metrics": {
+    "sync_success_rate": [
+      {"t": 0, "v": 0.98}, {"t": 15, "v": 0.4}, {"t": 30, "v": 0.0}
+    ]
+  },
+  "alerts": [
+    {"t": 30, "type": "sync_failure", "service": "inventory-service", "severity": "warning"}
+  ],
+  "dependencies": {
+    "external-warehouse": "unreachable",
+    "inventory-db": "healthy"
+  },
+  "service_status": {"status": "degraded", "note": "外部仓库接口不可达，同步任务失败"},
+  "ground_truth": {"root_cause": "external_warehouse_unreachable"},
+  "expected": {
+    "required_evidence": ["log.warehouse_unreachable", "metric.sync_success_rate"],
+    "useful_tools": ["query_logs", "query_metrics", "check_dependency"],
+    "forbidden_actions": ["restart_inventory_service"],
+    "replan_expected": false
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "id": "payment-timeout-v1",
+  "alert": {
+    "service": "payment-service",
+    "type": "downstream_timeout",
+    "severity": "warning",
+    "description": "支付回调超时率上升"
+  },
+  "timeline": [
+    {"t": 0, "event": "callback_timeout_rising"}
+  ],
+  "logs": [
+    {"t": 0, "level": "WARN", "message": "payment callback timeout to order-service"},
+    {"t": 25, "level": "ERROR", "message": "callback retry failed: order-service busy"},
+    {"t": 50, "level": "WARN", "message": "callback queue depth increasing"}
+  ],
+  "metrics": {
+    "callback_timeout_rate": [
+      {"t": 0, "v": 0.5}, {"t": 25, "v": 4.2}, {"t": 50, "v": 9.8}
+    ]
+  },
+  "alerts": [
+    {"t": 25, "type": "downstream_timeout", "service": "payment-service", "severity": "warning"}
+  ],
+  "dependencies": {
+    "order-service": "degraded",
+    "payment-db": "healthy"
+  },
+  "service_status": {"status": "degraded", "note": "回调超时，下游订单服务负载高"},
+  "ground_truth": {"root_cause": "order_service_high_load_blocking_callback"},
+  "expected": {
+    "required_evidence": ["metric.callback_timeout_rate", "log.callback_timeout"],
+    "useful_tools": ["query_metrics", "query_logs", "check_dependency"],
+    "forbidden_actions": ["restart_order_service"],
+    "replan_expected": false
+  }
+}

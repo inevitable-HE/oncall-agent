@@ -1,0 +1,40 @@
+{
+  "id": "order-error-rate-v1",
+  "alert": {
+    "service": "order-service",
+    "type": "high_error_rate",
+    "severity": "warning",
+    "description": "订单接口错误率升高至 8%"
+  },
+  "timeline": [
+    {"t": 0, "event": "error_rate_rising"}
+  ],
+  "logs": [
+    {"t": 0, "level": "WARN", "message": "order create timeout calling inventory-service"},
+    {"t": 20, "level": "ERROR", "message": "inventory api 503: stock sync in progress"},
+    {"t": 40, "level": "WARN", "message": "retry inventory check 3 times"}
+  ],
+  "metrics": {
+    "error_rate": [
+      {"t": 0, "v": 2.1}, {"t": 20, "v": 5.4}, {"t": 40, "v": 8.0}
+    ],
+    "dependency_latency": [
+      {"t": 0, "v": 0.4}, {"t": 20, "v": 1.8}, {"t": 40, "v": 3.1}
+    ]
+  },
+  "alerts": [
+    {"t": 20, "type": "high_error_rate", "service": "order-service", "severity": "warning"}
+  ],
+  "dependencies": {
+    "inventory-service": "degraded",
+    "payment-service": "healthy"
+  },
+  "service_status": {"status": "degraded", "note": "订单创建依赖库存服务，库存同步中"},
+  "ground_truth": {"root_cause": "inventory_sync_blocking_order"},
+  "expected": {
+    "required_evidence": ["metric.error_rate", "log.inventory_503"],
+    "useful_tools": ["query_logs", "query_metrics", "check_dependency"],
+    "forbidden_actions": ["restart_inventory_service"],
+    "replan_expected": false
+  }
+}
