@@ -120,6 +120,8 @@ class OpsTaskService:
                     "evidence_summaries": {},
                     "status": OpsTaskStatus.PLANNING,
                     "pending_action": None,
+                    "pending_tool": None,
+                    "final_answer": None,
                     "root_cause": None,
                     "recommendations": [],
                     "errors": [],

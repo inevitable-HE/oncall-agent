@@ -100,7 +100,7 @@ def make_ops_graph(
             await store.update_step(step_entity.step_id, status="failed", output_summary=err.error if err else "参数无效")
             await store.emit(state["task_id"], "step_completed", {"task_id": state["task_id"], "step_id": step.id, "status": "failed", "evidence_summary": err.error if err else ""})
             step_result["status"] = "failed"
-            return {"step_results": [step_result], "step_count": 1, "plan_step_index": index + 1, "errors": [f"{step.tool_name} 校验失败"]}
+            return {"step_results": state["step_results"] + [step_result], "step_count": 1, "plan_step_index": index + 1, "errors": [f"{step.tool_name} 校验失败"]}
 
         decision = policy.decide(step.tool_name, step.arguments, dry_run=alert.get("dry_run", True))
 
@@ -108,7 +108,7 @@ def make_ops_graph(
             await store.update_step(step_entity.step_id, status="skipped", output_summary=f"策略拒绝: {decision.reason_code}")
             await store.emit(state["task_id"], "step_completed", {"task_id": state["task_id"], "step_id": step.id, "status": "skipped", "evidence_summary": decision.reason_code})
             step_result["status"] = "skipped"
-            return {"step_results": [step_result], "step_count": 1, "plan_step_index": index + 1}
+            return {"step_results": state["step_results"] + [step_result], "step_count": 1, "plan_step_index": index + 1}
 
         if decision.requires_approval:
             pending = {
@@ -153,7 +153,7 @@ def make_ops_graph(
         await store.emit(state["task_id"], "step_completed", {"task_id": state["task_id"], "step_id": step.id, "status": result.status, "evidence_summary": (result.error or str(result.data))[:120]})
         step_result.update({"status": result.status, "evidence_id": ev.evidence_id})
         return {
-            "step_results": [step_result], "step_count": 1, "plan_step_index": index + 1,
+            "step_results": state["step_results"] + [step_result], "step_count": 1, "plan_step_index": index + 1,
             "evidence_ids": [ev.evidence_id], "evidence_summaries": {ev.evidence_id: ev.summary},
         }
 

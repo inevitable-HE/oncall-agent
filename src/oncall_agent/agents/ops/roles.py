@@ -86,11 +86,11 @@ class StubPlanner:
         if tool == "query_runbook":
             return {"query": f"{svc} {alert['alert_type']} 处理手册"}
         if tool == "query_logs":
-            return {"service": svc, "time_range": "last_1h"}
+            return {"service": svc, "time_range": "last_1h", "alert_type": alert["alert_type"]}
         if tool == "query_metrics":
-            return {"service": svc, "metric": "db_pool_active" if svc == "payment-service" else "error_rate", "time_range": "last_1h"}
+            return {"service": svc, "metric": "db_pool_active" if svc == "payment-service" else "error_rate", "time_range": "last_1h", "alert_type": alert["alert_type"]}
         if tool in ("query_alerts", "check_dependency", "restart_service", "get_service_status"):
-            return {"service": svc}
+            return {"service": svc, "alert_type": alert["alert_type"]}
         if tool == "send_notification":
             return {"recipient": "oncall-group", "message": f"{svc} 告警处理完成"}
         return {"service": svc}
@@ -125,10 +125,9 @@ class StubEvaluator:
         if step_count >= max_steps or replan_count >= max_replans:
             return EvaluationDecision(action="fail", reason_code="LIMIT_REACHED")
         # 证据驱动 replan（演示 AC-06）：连接池接近上限且尚未检查依赖
-        if (
-            any("db_pool_active" in s and any(p.get("v", 0) >= 80 for p in s.get("points", [])) for s in [])
-            or self._db_pool_critical(evidence_summaries)
-        ) and not any(r.get("tool_name") == "check_dependency" for r in step_results):
+        if self._db_pool_critical(evidence_summaries) and not any(
+            r.get("tool_name") == "check_dependency" for r in step_results
+        ):
             return EvaluationDecision(action="replan", reason_code="EVIDENCE_DB_POOL_CRITICAL", evidence_summary="db_pool_active 接近上限，需补充依赖检查")
         return EvaluationDecision(action="continue", reason_code="STEPS_REMAIN")
 

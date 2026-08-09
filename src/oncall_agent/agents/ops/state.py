@@ -23,6 +23,8 @@ class OpsState(TypedDict):
     evidence_summaries: dict[str, str]  # evidence_id -> summary（reporter 用）
     status: str
     pending_action: dict[str, Any] | None
+    pending_tool: dict[str, Any] | None  # react 变体：单步工具候选
+    final_answer: bool | None  # react 变体：决策结束
     root_cause: str | None
     recommendations: list[str]
     errors: Annotated[list[str], add]

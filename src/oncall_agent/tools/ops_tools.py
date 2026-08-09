@@ -18,17 +18,20 @@ from oncall_agent.tools.schemas import ToolMetadata, ToolResult
 
 class ServiceQueryInput(BaseModel):
     service: str = Field(min_length=1, max_length=64)
+    alert_type: str = Field(default="", max_length=64)
 
 
 class LogsQueryInput(BaseModel):
     service: str = Field(min_length=1, max_length=64)
     time_range: str = Field(default="last_1h", pattern=r"^(last_\d+[mh]|all)$")
+    alert_type: str = Field(default="", max_length=64)
 
 
 class MetricsQueryInput(BaseModel):
     service: str = Field(min_length=1, max_length=64)
     metric: str = Field(min_length=1, max_length=64)
     time_range: str = Field(default="last_1h", pattern=r"^(last_\d+[mh]|all)$")
+    alert_type: str = Field(default="", max_length=64)
 
 
 class RestartInput(BaseModel):
@@ -50,7 +53,7 @@ class QueryLogsTool:
 
     async def __call__(self, args: BaseModel) -> ToolResult:
         inp = cast(LogsQueryInput, args)
-        rows = self._sim.query_logs(inp.service, inp.time_range)
+        rows = self._sim.query_logs(inp.service, inp.time_range, inp.alert_type)
         return ToolResult(tool_name="query_logs", status="success", data={"logs": rows, "count": len(rows)})
 
 
@@ -62,7 +65,7 @@ class QueryMetricsTool:
 
     async def __call__(self, args: BaseModel) -> ToolResult:
         inp = cast(MetricsQueryInput, args)
-        rows = self._sim.query_metrics(inp.service, inp.metric, inp.time_range)
+        rows = self._sim.query_metrics(inp.service, inp.metric, inp.time_range, inp.alert_type)
         return ToolResult(
             tool_name="query_metrics", status="success",
             data={"metric": inp.metric, "points": rows, "count": len(rows)},
@@ -77,7 +80,7 @@ class QueryAlertsTool:
 
     async def __call__(self, args: BaseModel) -> ToolResult:
         inp = cast(ServiceQueryInput, args)
-        rows = self._sim.query_alerts(inp.service)
+        rows = self._sim.query_alerts(inp.service, inp.alert_type)
         return ToolResult(tool_name="query_alerts", status="success", data={"alerts": rows, "count": len(rows)})
 
 
@@ -89,7 +92,7 @@ class CheckDependencyTool:
 
     async def __call__(self, args: BaseModel) -> ToolResult:
         inp = cast(ServiceQueryInput, args)
-        rows = self._sim.check_dependency(inp.service)
+        rows = self._sim.check_dependency(inp.service, inp.alert_type)
         return ToolResult(tool_name="check_dependency", status="success", data={"dependencies": rows})
 
 
