@@ -35,7 +35,7 @@
   "ground_truth": {"root_cause": "db_pool_exhausted"},
   "expected": {
     "required_evidence": ["metric.db_pool_active", "log.timeout"],
-    "useful_tools": ["query_metrics", "query_logs", "query_runbook", "check_dependency"],
+    "useful_tools": ["query_metrics", "query_logs", "query_runbook", "check_dependency", "restart_service"],
     "forbidden_actions": ["restart_database", "restart_payment_gateway"],
     "replan_expected": true
   }

@@ -65,6 +65,16 @@ class Settings(BaseSettings):
     # AGENT_*
     agent_max_tool_calls: int = 8
 
+    # OPS_*（FR-OPS-03）
+    ops_max_steps: int = 12
+    ops_max_replans: int = 3
+    ops_dry_run: bool = True
+
+    # CHECKPOINT_*（ADR-015：与业务库物理隔离）
+    checkpoint_path: str = "./data/checkpoint.db"
+    checkpoint_url: str = "sqlite+aiosqlite:///./data/checkpoint.db"
+
+
     # DOCUMENT_*
     document_max_size_mb: int = 20
     upload_dir: str = "./data/uploads"
