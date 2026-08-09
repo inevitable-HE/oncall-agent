@@ -54,6 +54,7 @@ class OpsTaskService:
         OpsTools(self._registry, self._sim, retrieval)
         self._policy = PolicyEngine(settings, self._registry)
         self._executor = executor or TaskExecutor()
+        self._mcp_registered = False
 
     # ---- 图构建（场景按任务注入；LLM 缺省用 Stub 角色）----
     def _build_graph(self, task_id: str, alert: dict, checkpointer):
@@ -87,8 +88,19 @@ class OpsTaskService:
             "severity": task.severity, "description": task.description,
             "dry_run": task.dry_run, "trace_id": task.trace_id,
         }
+        await self._ensure_mcp()  # MCP 懒注册（失败降级不阻塞）
         self._executor.submit(task.task_id, self._run_graph(task.task_id, alert))
         return task
+
+    async def _ensure_mcp(self) -> None:
+        if self._mcp_registered:
+            return
+        from oncall_agent.tools.mcp_tools import register_mcp_tools
+
+        names = await register_mcp_tools(self._registry, self._settings)
+        self._mcp_registered = True
+        if names:
+            print(f"[mcp] 已注册: {names}")
 
     async def _run_graph(self, task_id: str, alert: dict) -> None:
         async with AsyncSqliteSaver.from_conn_string(self._settings.checkpoint_path) as saver:

@@ -74,6 +74,11 @@ class Settings(BaseSettings):
     checkpoint_path: str = "./data/checkpoint.db"
     checkpoint_url: str = "sqlite+aiosqlite:///./data/checkpoint.db"
 
+    # MCP_*（FR-MCP-01）
+    mcp_server_command: str = ""
+    mcp_server_args: list[str] = ["-m", "oncall_agent.mcp.server_entry"]
+    ops_tool_timeout_seconds: int = 30
+
 
     # DOCUMENT_*
     document_max_size_mb: int = 20
