@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from oncall_agent.application.chat_service import ChatService
 from oncall_agent.application.ingestion_service import IngestionService
 from oncall_agent.application.retrieval_service import RetrievalService
 from oncall_agent.config import Settings
@@ -32,4 +33,7 @@ class AppContainer:
             self.milvus,
             self.factory,
             self.generator,
+        )
+        self.chat = ChatService(
+            settings, self.session_factory, self.factory, retrieval=self.retrieval
         )
