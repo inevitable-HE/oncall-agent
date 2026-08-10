@@ -8,6 +8,7 @@ import logging
 import time
 
 from oncall_agent.shared.ids import new_trace_id
+from oncall_agent.shared.redact import redact_secrets
 
 _trace_var: contextvars.ContextVar[str] = contextvars.ContextVar("trace_id", default="")
 
@@ -42,17 +43,19 @@ class TraceMiddleware:
         finally:
             latency_ms = (time.monotonic() - start) * 1000
             logging.getLogger("oncall_agent.access").info(
-                json.dumps(
-                    {
-                        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                        "level": "INFO",
-                        "trace_id": trace_id,
-                        "method": scope.get("method"),
-                        "path": scope.get("path"),
-                        "status": status_holder["status"],
-                        "latency_ms": round(latency_ms, 1),
-                    },
-                    ensure_ascii=False,
+                redact_secrets(
+                    json.dumps(
+                        {
+                            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                            "level": "INFO",
+                            "trace_id": trace_id,
+                            "method": scope.get("method"),
+                            "path": scope.get("path"),
+                            "status": status_holder["status"],
+                            "latency_ms": round(latency_ms, 1),
+                        },
+                        ensure_ascii=False,
+                    )
                 )
             )
             _trace_var.reset(token)

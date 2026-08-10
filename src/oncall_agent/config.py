@@ -66,6 +66,7 @@ class Settings(BaseSettings):
 
     # AGENT_*
     agent_max_tool_calls: int = 8
+    chat_prompt_version: str = "v2"  # v1 | v2（FR-CHAT-04 对照）
 
     # OPS_*（FR-OPS-03）
     ops_max_steps: int = 12

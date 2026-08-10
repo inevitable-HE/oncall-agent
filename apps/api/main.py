@@ -13,6 +13,7 @@ from apps.api.dependencies import AppContainer
 from apps.api.routers import chat, documents, health, ops, rag
 from oncall_agent.config import Settings
 from oncall_agent.shared.errors import OnCallError
+from oncall_agent.shared.redact import redact_secrets
 from oncall_agent.shared.trace import AsgiTraceMiddleware, get_trace_id
 
 
@@ -35,7 +36,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content={
                 "error": {
                     "code": exc.code,
-                    "message": exc.message,
+                    "message": redact_secrets(exc.message),
                     "trace_id": get_trace_id(),
                 }
             },
@@ -59,7 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(Exception)
     async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
-        logging.getLogger("oncall_agent.error").exception("未处理异常", exc_info=exc)
+        logging.getLogger("oncall_agent.error").exception("未处理异常（已脱敏）", exc_info=exc)
         return JSONResponse(
             status_code=500,
             content={

@@ -113,13 +113,12 @@ class LLMDecider:
         ok, reason = self._factory.chat_readiness()
         if not ok:
             raise ValueError(reason)
+        from oncall_agent.agents.conversation.prompts import build_system_prompt
+
         model = self._factory.build_chat_model()
         tools = [self._as_tool(t.name, registry) for t in registry._meta.values()]
         bound = model.bind_tools(tools)
-        system = (
-            "你是对话助手。可调用工具获取信息。工具结果以结构化形式返回，失败时基于已有信息回答。"
-            f"会话记忆摘要（仅作压缩参考）：{memory.summary or '无'}"
-        )
+        system = build_system_prompt(self._settings.chat_prompt_version, memory, self._settings.agent_max_tool_calls)
         resp = await bound.ainvoke([("system", system), ("human", user_message)])
         if not getattr(resp, "tool_calls", None):
             content = (
