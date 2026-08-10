@@ -40,7 +40,10 @@ class Settings(BaseSettings):
 
     # MILVUS_*
     # ONCALL_MILVUS_URI 别名：避免与 pymilvus 自身的 MILVUS_URI 环境变量冲突（M1 已记录）
-    milvus_uri: str = Field(default="./data/milvus_lite.db", validation_alias=AliasChoices("MILVUS_URI", "ONCALL_MILVUS_URI"))
+    milvus_uri: str = Field(
+        default="./data/milvus_lite.db",
+        validation_alias=AliasChoices("MILVUS_URI", "ONCALL_MILVUS_URI"),
+    )
     milvus_collection: str = "oncall_chunks"
 
     # DATABASE_*

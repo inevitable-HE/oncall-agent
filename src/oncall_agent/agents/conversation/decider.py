@@ -118,7 +118,11 @@ class LLMDecider:
         model = self._factory.build_chat_model()
         tools = [self._as_tool(t.name, registry) for t in registry._meta.values()]
         bound = model.bind_tools(tools)
-        system = build_system_prompt(self._settings.chat_prompt_version, memory, self._settings.agent_max_tool_calls)
+        system = build_system_prompt(
+            self._settings.chat_prompt_version,
+            memory,
+            self._settings.agent_max_tool_calls,
+        )
         resp = await bound.ainvoke([("system", system), ("human", user_message)])
         if not getattr(resp, "tool_calls", None):
             content = (

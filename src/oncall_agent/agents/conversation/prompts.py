@@ -2,6 +2,7 @@
 
 版本化用于 AC-11 的 Prompt V1/V2 对照评测（同一数据集、同一模型）。
 """
+
 from __future__ import annotations
 
 from oncall_agent.agents.conversation.memory import ChatMemoryContext
@@ -21,7 +22,9 @@ PROMPT_V2 = (
 )
 
 
-def build_system_prompt(version: str, memory: ChatMemoryContext, max_tool_calls: int) -> str:
+def build_system_prompt(
+    version: str, memory: ChatMemoryContext, max_tool_calls: int
+) -> str:
     """按版本构建系统 Prompt（V2 为默认；V1 用于对照评测）。"""
     if version == "v1":
         return PROMPT_V1

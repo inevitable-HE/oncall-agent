@@ -6,6 +6,7 @@
 - ops: ReAct vs Plan-Execute-Replan 对照（6 场景）
 - all: 全部套件 + 汇总 Markdown（含配置快照 NFR-07）
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,7 +38,9 @@ async def _run_all(out_dir: Path, variants: list[str]) -> dict:
     results["memory"] = {r["mode"]: r for r in mem_rows}
     _write_jsonl(out_dir, "memory", mem_rows)
     # ops
-    ops_rows = await run_ops_eval(Path("data/incidents"), out_dir, ["react", "plan_execute_replan"])
+    ops_rows = await run_ops_eval(
+        Path("data/incidents"), out_dir, ["react", "plan_execute_replan"]
+    )
     results["ops"] = ops_rows
     from oncall_agent.evaluation.ops_runner import write_ops_report
 
@@ -56,26 +59,63 @@ def _write_jsonl(out_dir: Path, name: str, rows: list[dict]) -> None:
 def _write_summary(out_dir: Path, results: dict) -> Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     path = out_dir / f"summary_{time.strftime('%Y%m%d_%H%M%S')}.md"
-    lines = ["# OnCall Agent 评测汇总（AC-11）", "", f"- 时间: {time.strftime('%Y-%m-%d %H:%M:%S')}（Stub 模式，真实模型待 key 验证）", ""]
+    lines = [
+        "# OnCall Agent 评测汇总（AC-11）",
+        "",
+        f"- 时间: {time.strftime('%Y-%m-%d %H:%M:%S')}（Stub 模式，真实模型待 key 验证）",
+        "",
+    ]
     if "rag" in results:
-        lines += ["## RAG 四变体（33 条黄金集 v2）", "", "| 变体 | recall@k | MRR | cit-P | cit-R | 拒答 |", "|---|---|---|---|---|---|"]
+        lines += [
+            "## RAG 四变体（33 条黄金集 v2）",
+            "",
+            "| 变体 | recall@k | MRR | cit-P | cit-R | 拒答 |",
+            "|---|---|---|---|---|---|",
+        ]
         for v, agg in results["rag"].items():
-            lines.append(f"| {v} | {agg.get('recall_at_k')} | {agg.get('mrr')} | {agg.get('citation_precision')} | {agg.get('citation_recall')} | {agg.get('refusal_accuracy')} |")
+            lines.append(
+                f"| {v} | {agg.get('recall_at_k')} | {agg.get('mrr')} | {agg.get('citation_precision')} | {agg.get('citation_recall')} | {agg.get('refusal_accuracy')} |"
+            )
         lines.append("")
     if "chat" in results:
-        lines += ["## 对话工具选择 + Prompt V1/V2", "", "| Prompt | 工具选择准确率 | 多余调用/例 | 格式率 | 延迟 |", "|---|---|---|---|---|"]
+        lines += [
+            "## 对话工具选择 + Prompt V1/V2",
+            "",
+            "| Prompt | 工具选择准确率 | 多余调用/例 | 格式率 | 延迟 |",
+            "|---|---|---|---|---|",
+        ]
         for v, agg in results["chat"].items():
-            lines.append(f"| {v} | {agg['tool_selection_accuracy']} | {agg['avg_extra_tools']} | {agg['format_rate']} | {agg['avg_latency_ms']}ms |")
-        lines += ["", "> Stub 决策下 V1/V2 行为一致；真实模型对照需 key（R-2 验证脚本）。", ""]
+            lines.append(
+                f"| {v} | {agg['tool_selection_accuracy']} | {agg['avg_extra_tools']} | {agg['format_rate']} | {agg['avg_latency_ms']}ms |"
+            )
+        lines += [
+            "",
+            "> Stub 决策下 V1/V2 行为一致；真实模型对照需 key（R-2 验证脚本）。",
+            "",
+        ]
     if "memory" in results:
-        lines += ["## 记忆对照（Window vs Summary）", "", "| 模式 | 事实保持率 | 压缩率 |", "|---|---|---|"]
+        lines += [
+            "## 记忆对照（Window vs Summary）",
+            "",
+            "| 模式 | 事实保持率 | 压缩率 |",
+            "|---|---|---|",
+        ]
         for r in results["memory"]:
-            lines.append(f"| {r['mode']} | {r['fact_retention_rate']} | {r['compression_ratio'] if r['compression_ratio'] is not None else 'N/A'} |")
+            lines.append(
+                f"| {r['mode']} | {r['fact_retention_rate']} | {r['compression_ratio'] if r['compression_ratio'] is not None else 'N/A'} |"
+            )
         lines.append("")
     if "ops" in results:
-        lines += ["## 运维双变体（6 场景）", "", "| 场景 | 变体 | 步骤 | Replan | 证据 |", "|---|---|---|---|---|"]
+        lines += [
+            "## 运维双变体（6 场景）",
+            "",
+            "| 场景 | 变体 | 步骤 | Replan | 证据 |",
+            "|---|---|---|---|---|",
+        ]
         for r in results["ops"]:
-            lines.append(f"| {r['scenario']} | {r['variant']} | {r['step_count']} | {r['replan_count']} | {r['evidence_count']} |")
+            lines.append(
+                f"| {r['scenario']} | {r['variant']} | {r['step_count']} | {r['replan_count']} | {r['evidence_count']} |"
+            )
         lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")
     return path
@@ -83,7 +123,12 @@ def _write_summary(out_dir: Path, results: dict) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="OnCall Agent 评测（AC-11）")
-    parser.add_argument("suite", nargs="?", default="all", choices=["rag", "chat", "memory", "ops", "all"])
+    parser.add_argument(
+        "suite",
+        nargs="?",
+        default="all",
+        choices=["rag", "chat", "memory", "ops", "all"],
+    )
     parser.add_argument("--variants", default="A,B,C,D")
     parser.add_argument("--out", type=Path, default=Path("reports/evals"))
     parser.add_argument("--limit", type=int, default=0)
@@ -92,7 +137,12 @@ def main() -> None:
     out_dir = args.out
     results: dict = {}
     if args.suite in ("rag", "all"):
-        runner = EvalRunner(Path("data/evals/rag/v2"), [v.strip() for v in args.variants.split(",")], out_dir, args.limit)
+        runner = EvalRunner(
+            Path("data/evals/rag/v2"),
+            [v.strip() for v in args.variants.split(",")],
+            out_dir,
+            args.limit,
+        )
         reports = runner.run()
         results["rag"] = {v: r.aggregate() for v, r in reports.items()}
         runner.write(reports)
@@ -105,9 +155,17 @@ def main() -> None:
         results["memory"] = [r for r in rows]
         _write_jsonl(out_dir, "memory", rows)
     if args.suite in ("ops", "all"):
-        rows = asyncio.run(run_ops_eval(Path("data/incidents"), out_dir, ["react", "plan_execute_replan"]))
+        rows = asyncio.run(
+            run_ops_eval(
+                Path("data/incidents"), out_dir, ["react", "plan_execute_replan"]
+            )
+        )
         results["ops"] = rows
-        asyncio.run(__import__("oncall_agent.evaluation.ops_runner", fromlist=["write_ops_report"]).write_ops_report(rows, out_dir))
+        asyncio.run(
+            __import__(
+                "oncall_agent.evaluation.ops_runner", fromlist=["write_ops_report"]
+            ).write_ops_report(rows, out_dir)
+        )
 
     print("=" * 60)
     print("评测汇总（Stub 模式）")

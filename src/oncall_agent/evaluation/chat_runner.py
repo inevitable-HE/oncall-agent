@@ -4,9 +4,9 @@
 - 指标：工具选择准确率（expected==called 全中率）、多余调用率、格式正确率
 - Prompt V1/V2 双版本对照：Stub 决策下两版本行为一致（如实标注），真实模型对照需 key（R-2）
 """
+
 from __future__ import annotations
 
-import asyncio
 import json
 import time
 from pathlib import Path
@@ -26,7 +26,9 @@ async def run_chat_eval(dataset_dir: Path, out_dir: Path) -> list[dict]:
     work = Path(tempfile.mkdtemp(prefix="chat_eval_"))
     questions = [
         json.loads(line)
-        for line in (dataset_dir / "questions.jsonl").read_text(encoding="utf-8").splitlines()
+        for line in (dataset_dir / "questions.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
         if line.strip()
     ]
     rows: list[dict] = []
@@ -37,21 +39,37 @@ async def run_chat_eval(dataset_dir: Path, out_dir: Path) -> list[dict]:
             chat_prompt_version=version,
         )
         await init_db(settings.database_url)
-        svc = ChatService(settings, make_session_factory(settings.database_url), ModelFactory(settings))
+        svc = ChatService(
+            settings,
+            make_session_factory(settings.database_url),
+            ModelFactory(settings),
+        )
         for q in questions:
             start = time.monotonic()
-            r = await svc.chat(f"eval-{version}-{q['id']}", q["message"], MemoryMode.WINDOW, "kb_default")
+            r = await svc.chat(
+                f"eval-{version}-{q['id']}",
+                q["message"],
+                MemoryMode.WINDOW,
+                "kb_default",
+            )
             latency_ms = (time.monotonic() - start) * 1000
             called = sorted(t["name"] for t in r["tool_calls"])
             expected = sorted(q["expected_tools"])
-            rows.append({
-                "id": q["id"], "prompt_version": version,
-                "expected_tools": expected, "called_tools": called,
-                "exact_match": called == expected,
-                "extra_tools": [t for t in called if t not in expected],
-                "format_ok": all(t["status"] in ("success", "error", "validation_error") for t in r["tool_calls"]),
-                "latency_ms": round(latency_ms, 1),
-            })
+            rows.append(
+                {
+                    "id": q["id"],
+                    "prompt_version": version,
+                    "expected_tools": expected,
+                    "called_tools": called,
+                    "exact_match": called == expected,
+                    "extra_tools": [t for t in called if t not in expected],
+                    "format_ok": all(
+                        t["status"] in ("success", "error", "validation_error")
+                        for t in r["tool_calls"]
+                    ),
+                    "latency_ms": round(latency_ms, 1),
+                }
+            )
     return rows
 
 

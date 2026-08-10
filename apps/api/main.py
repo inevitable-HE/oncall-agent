@@ -60,7 +60,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.exception_handler(Exception)
     async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
-        logging.getLogger("oncall_agent.error").exception("未处理异常（已脱敏）", exc_info=exc)
+        logging.getLogger("oncall_agent.error").exception(
+            "未处理异常（已脱敏）", exc_info=exc
+        )
         return JSONResponse(
             status_code=500,
             content={

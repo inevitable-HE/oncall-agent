@@ -107,7 +107,9 @@ def make_graph(
                 )
             )
             result = await registry.execute(cand.name, validated)
-            collected_citations.extend(result.citations)  # 知识工具引用（G4 citation 数据源）
+            collected_citations.extend(
+                result.citations
+            )  # 知识工具引用（G4 citation 数据源）
             events.append(
                 ToolEvent(
                     event="tool_result",
