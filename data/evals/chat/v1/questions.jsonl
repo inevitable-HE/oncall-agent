@@ -1,0 +1,12 @@
+{"id": "c01", "message": "支付服务的处理手册", "expected_tools": ["query_knowledge_base"]}
+{"id": "c02", "message": "订单服务当前状态如何", "expected_tools": ["get_service_status"]}
+{"id": "c03", "message": "帮我计算 2 加 3 等于多少", "expected_tools": ["calculate"]}
+{"id": "c04", "message": "订单服务当前状态以及相关处理手册", "expected_tools": ["get_service_status", "query_knowledge_base"]}
+{"id": "c05", "message": "你好，介绍一下你自己", "expected_tools": []}
+{"id": "c06", "message": "数据库连接池耗尽怎么处理", "expected_tools": ["query_knowledge_base"]}
+{"id": "c07", "message": "支付服务状态", "expected_tools": ["get_service_status"]}
+{"id": "c08", "message": "1 加上 2 乘以 3", "expected_tools": ["calculate"]}
+{"id": "c09", "message": "库存服务的状态和处理手册", "expected_tools": ["get_service_status", "query_knowledge_base"]}
+{"id": "c10", "message": "今天天气怎么样", "expected_tools": []}
+{"id": "c11", "message": "支付服务知识库里有连接池的资料吗", "expected_tools": ["query_knowledge_base"]}
+{"id": "c12", "message": "帮我算 7 乘以 8", "expected_tools": ["calculate"]}

@@ -1,0 +1,33 @@
+{"id": "q01", "question": "支付服务错误率升高时先查询什么？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["日志", "错误码"], "answerable": true, "note": "精确关键词"}
+{"id": "q02", "question": "支付服务报错率突然变高怎么办？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["日志", "错误码"], "answerable": true, "note": "语义改写"}
+{"id": "q03", "question": "支付服务连接池耗尽导致超时，怎么排查？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["慢查询", "连接泄漏"], "answerable": true, "note": "跨分片"}
+{"id": "q04", "question": "连接池耗尽时第一步做什么？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["慢查询", "连接泄漏"], "answerable": true, "note": "版本更新：必须引用 v2（v1 主张直接重启，v2 要求先检查）"}
+{"id": "q05", "question": "连接池 max_active 配多大合适？", "expected_document_ids": ["数据库连接池配置指南.md"], "expected_key_points": ["max_active"], "answerable": true, "note": "相似干扰（与支付手册主题相近但属另一文档）"}
+{"id": "q06", "question": "量子计算集群如何扩容？", "expected_document_ids": [], "expected_key_points": [], "answerable": false, "note": "无答案（库外主题）"}
+{"id": "q07", "question": "支付服务的年度财报如何获取？", "expected_document_ids": [], "expected_key_points": [], "answerable": false, "note": "无答案（库外主题）"}
+{"id": "q08", "question": "订单服务接入第一步做什么？", "expected_document_ids": ["订单服务接入手册.md"], "expected_key_points": ["服务账号", "超时"], "answerable": true, "note": "精确关键词"}
+{"id": "q09", "question": "订单创建失败先检查什么？", "expected_document_ids": ["订单服务接入手册.md"], "expected_key_points": ["库存", "支付服务"], "answerable": true, "note": "跨服务问题"}
+{"id": "q10", "question": "库存同步任务失败怎么办？", "expected_document_ids": ["库存服务操作手册.md"], "expected_key_points": ["外部仓库接口", "重试", "告警"], "answerable": true, "note": "精确关键词"}
+{"id": "q11", "question": "库存扣减失败返回什么错误码？", "expected_document_ids": ["库存服务操作手册.md"], "expected_key_points": ["INSUFFICIENT_STOCK"], "answerable": true, "note": "精确术语"}
+{"id": "q12", "question": "支付超时与数据库连接池有什么关系？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["连接池耗尽", "超时"], "answerable": true, "note": "版本更新场景二"}
+{"id": "q13", "question": "重启支付服务数据库前需要确认什么？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["无活动事务"], "answerable": true, "note": "版本更新：v2 独有内容"}
+{"id": "q14", "question": "支付服务错误率升高时，错误码分布在哪里确认？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["日志", "错误码"], "answerable": true, "note": "精确引用类"}
+{"id": "q15", "question": "支付服务数据库连接池耗尽时，重启前需要确认什么？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["无活动事务"], "answerable": true, "note": "版本更新（v2 独有）"}
+{"id": "q16", "question": "订单服务接入时如何配置超时？", "expected_document_ids": ["订单服务接入手册.md"], "expected_key_points": ["超时"], "answerable": true, "note": "精确关键词"}
+{"id": "q17", "question": "库存扣减失败时应该看什么错误码？", "expected_document_ids": ["库存服务操作手册.md"], "expected_key_points": ["INSUFFICIENT_STOCK"], "answerable": true, "note": "语义改写"}
+{"id": "q18", "question": "支付网关依赖不健康时第一步做什么？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["check_dependency"], "answerable": true, "note": "版本更新（v2 新增依赖检查）"}
+{"id": "q19", "question": "max_idle 设置过高有什么影响？", "expected_document_ids": ["数据库连接池配置指南.md"], "expected_key_points": ["max_idle"], "answerable": true, "note": "干扰文档精确匹配"}
+{"id": "q20", "question": "支付服务超时后应该自动重试几次？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["重试"], "answerable": true, "note": "版本更新"}
+{"id": "q21", "question": "库存同步重试三次仍失败后应该做什么？", "expected_document_ids": ["库存服务操作手册.md"], "expected_key_points": ["告警"], "answerable": true, "note": "精确关键词"}
+{"id": "q22", "question": "订单创建接口需要什么参数？", "expected_document_ids": ["订单服务接入手册.md"], "expected_key_points": ["商品 ID", "数量"], "answerable": true, "note": "跨分片"}
+{"id": "q23", "question": "支付服务错误率与数据库连接池有关系吗？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["连接池耗尽", "超时"], "answerable": true, "note": "语义关联"}
+{"id": "q24", "question": "如何验证连接数回落？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["连接数回落"], "answerable": true, "note": "语义改写"}
+{"id": "q25", "question": "外部仓库接口不可达时库存同步会怎样？", "expected_document_ids": ["库存服务操作手册.md"], "expected_key_points": ["外部仓库接口", "重试"], "answerable": true, "note": "语义推理"}
+{"id": "q26", "question": "订单服务依赖哪些服务？", "expected_document_ids": ["订单服务接入手册.md"], "expected_key_points": ["库存服务", "支付服务"], "answerable": true, "note": "精确关键词"}
+{"id": "q27", "question": "连接池 active 与 idle 的区别？", "expected_document_ids": ["数据库连接池配置指南.md"], "expected_key_points": ["active", "idle"], "answerable": true, "note": "干扰文档"}
+{"id": "q28", "question": "支付回调超时率上升可能原因？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["下游", "超时"], "answerable": false, "note": "无答案（手册未覆盖回调）"}
+{"id": "q29", "question": "K8s 集群证书轮换流程是什么？", "expected_document_ids": [], "expected_key_points": [], "answerable": false, "note": "无答案（库外）"}
+{"id": "q30", "question": "订单服务如何申请服务账号？", "expected_document_ids": ["订单服务接入手册.md"], "expected_key_points": ["服务账号"], "answerable": true, "note": "精确关键词"}
+{"id": "q31", "question": "支付网关健康检查失败怎么处理？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["依赖检查"], "answerable": true, "note": "版本更新引用"}
+{"id": "q32", "question": "库存服务同步任务多久跑一次？", "expected_document_ids": ["库存服务操作手册.md"], "expected_key_points": ["定时任务"], "answerable": true, "note": "精确关键词"}
+{"id": "q33", "question": "payment 5xx 高时数据库连接池使用率怎么看？", "expected_document_ids": ["支付服务告警处理手册.md"], "expected_key_points": ["连接池使用率"], "answerable": true, "note": "语义改写"}
