@@ -1,4 +1,5 @@
 """OpsTaskService（G7）：任务创建/后台执行/审批恢复/查询；业务库权威（G6）。"""
+
 from __future__ import annotations
 
 import asyncio
@@ -9,14 +10,17 @@ from langgraph.types import Command
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from oncall_agent.agents.ops.graph import make_ops_graph
-from oncall_agent.agents.ops.roles import StubEvaluator, StubPlanner, StubReplanner, StubReporter
-from oncall_agent.agents.ops.state import OpsState
+from oncall_agent.agents.ops.roles import (
+    StubEvaluator,
+    StubPlanner,
+    StubReplanner,
+    StubReporter,
+)
 from oncall_agent.agents.ops.store import OpsStore
 from oncall_agent.config import Settings
 from oncall_agent.domain.ops import OpsTaskEntity, OpsTaskStatus
 from oncall_agent.infrastructure.db.ops_repository import OpsRepository
 from oncall_agent.infrastructure.models.factory import ModelFactory
-from oncall_agent.infrastructure.vectorstore.milvus_repo import MilvusRepository
 from oncall_agent.policy.engine import PolicyEngine
 from oncall_agent.shared.errors import DocumentNotFoundError
 from oncall_agent.shared.ids import new_id
@@ -65,8 +69,15 @@ class OpsTaskService:
         reporter = StubReporter()
         store = OpsStore(self._sf, self._repo)
         return make_ops_graph(
-            self._settings, self._registry, self._policy,
-            planner, evaluator, replanner, reporter, store, checkpointer,
+            self._settings,
+            self._registry,
+            self._policy,
+            planner,
+            evaluator,
+            replanner,
+            reporter,
+            store,
+            checkpointer,
         )
 
     async def create_task(self, payload: dict) -> OpsTaskEntity:
@@ -84,9 +95,12 @@ class OpsTaskService:
             await self._repo.create_task(db, task)
             await db.commit()
         alert = {
-            "service": task.service, "alert_type": task.alert_type,
-            "severity": task.severity, "description": task.description,
-            "dry_run": task.dry_run, "trace_id": task.trace_id,
+            "service": task.service,
+            "alert_type": task.alert_type,
+            "severity": task.severity,
+            "description": task.description,
+            "dry_run": task.dry_run,
+            "trace_id": task.trace_id,
         }
         await self._ensure_mcp()  # MCP 懒注册（失败降级不阻塞）
         self._executor.submit(task.task_id, self._run_graph(task.task_id, alert))
@@ -103,7 +117,9 @@ class OpsTaskService:
             print(f"[mcp] 已注册: {names}")
 
     async def _run_graph(self, task_id: str, alert: dict) -> None:
-        async with AsyncSqliteSaver.from_conn_string(self._settings.checkpoint_path) as saver:
+        async with AsyncSqliteSaver.from_conn_string(
+            self._settings.checkpoint_path
+        ) as saver:
             graph = self._build_graph(task_id, alert, saver)
             await graph.ainvoke(
                 {
@@ -141,16 +157,24 @@ class OpsTaskService:
         if decision != "approved":
             raise DocumentNotFoundError("仅支持 decision=approved")
         alert = {
-            "service": task.service, "alert_type": task.alert_type,
-            "severity": task.severity, "description": task.description,
-            "dry_run": task.dry_run, "trace_id": task.trace_id,
+            "service": task.service,
+            "alert_type": task.alert_type,
+            "severity": task.severity,
+            "description": task.description,
+            "dry_run": task.dry_run,
+            "trace_id": task.trace_id,
         }
-        async with AsyncSqliteSaver.from_conn_string(self._settings.checkpoint_path) as saver:
+        async with AsyncSqliteSaver.from_conn_string(
+            self._settings.checkpoint_path
+        ) as saver:
             graph = self._build_graph(task_id, alert, saver)
-            await graph.ainvoke(Command(resume={"decision": "approved", "approver": approver}), config={"configurable": {"thread_id": task_id}})
+            await graph.ainvoke(
+                Command(resume={"decision": "approved", "approver": approver}),
+                config={"configurable": {"thread_id": task_id}},
+            )
         async with self._sf() as db:
             task = await self._repo.get_task(db, task_id)
-        return {"task_id": task_id, "status": task.status}
+        return {"task_id": task_id, "status": task.status if task else "unknown"}
 
     async def get_task(self, task_id: str) -> OpsTaskEntity | None:
         async with self._sf() as db:

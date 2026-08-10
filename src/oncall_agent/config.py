@@ -79,7 +79,6 @@ class Settings(BaseSettings):
     mcp_server_args: list[str] = ["-m", "oncall_agent.mcp.server_entry"]
     ops_tool_timeout_seconds: int = 30
 
-
     # DOCUMENT_*
     document_max_size_mb: int = 20
     upload_dir: str = "./data/uploads"

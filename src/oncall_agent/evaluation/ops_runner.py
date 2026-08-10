@@ -4,27 +4,29 @@
 - 6 场景（3 public + 3 hidden）；ground truth 只供 runner 评分，不进入 Agent 路径
 - 指标：完成率/步骤数/Replan/证据数/审批数（dry_run 下应为 0）
 """
+
 from __future__ import annotations
 
-import asyncio
 import json
 import tempfile
 import time
 from pathlib import Path
 
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-from sqlalchemy import select
 
 from oncall_agent.agents.ops.graph import make_ops_graph
 from oncall_agent.agents.ops.react_graph import StubReactDecider, make_react_graph
-from oncall_agent.agents.ops.roles import StubEvaluator, StubPlanner, StubReplanner, StubReporter
+from oncall_agent.agents.ops.roles import (
+    StubEvaluator,
+    StubPlanner,
+    StubReplanner,
+    StubReporter,
+)
 from oncall_agent.agents.ops.store import OpsStore
 from oncall_agent.config import Settings
 from oncall_agent.domain.ops import OpsTaskEntity, OpsTaskStatus
 from oncall_agent.infrastructure.db.database import init_db, make_session_factory
-from oncall_agent.infrastructure.db.models import EvidenceORM
 from oncall_agent.infrastructure.db.ops_repository import OpsRepository
-from oncall_agent.infrastructure.models.factory import ModelFactory
 from oncall_agent.policy.engine import PolicyEngine
 from oncall_agent.shared.ids import new_id
 from oncall_agent.simulator.engine import IncidentSimulator
@@ -52,34 +54,62 @@ async def _run_variant(
     reporter = StubReporter()
     if variant == "react":
         graph = make_react_graph(
-            settings, registry, policy, StubReactDecider(scenario), reporter, store, checkpointer
+            settings,
+            registry,
+            policy,
+            StubReactDecider(scenario),
+            reporter,
+            store,
+            checkpointer,
         )
     else:
         graph = make_ops_graph(
-            settings, registry, policy,
-            StubPlanner(settings, scenario), StubEvaluator(settings, scenario),
-            StubReplanner(), reporter, store, checkpointer,
+            settings,
+            registry,
+            policy,
+            StubPlanner(settings, scenario),
+            StubEvaluator(settings, scenario),
+            StubReplanner(),
+            reporter,
+            store,
+            checkpointer,
         )
     task_id = new_id("task")
     async with sf() as db:
         await OpsRepository().create_task(
             db,
             OpsTaskEntity(
-                task_id=task_id, service=alert["service"], alert_type=alert["alert_type"],
-                severity=alert["severity"], description=alert.get("description", ""),
-                dry_run=True, trace_id=None,
+                task_id=task_id,
+                service=alert["service"],
+                alert_type=alert["alert_type"],
+                severity=alert["severity"],
+                description=alert.get("description", ""),
+                dry_run=True,
+                trace_id=None,
             ),
         )
         await db.commit()
     await graph.ainvoke(
         {
-            "task_id": task_id, "alert": alert,
-            "runbook_citations": [], "plan": None, "plan_step_index": 0,
-            "step_count": 0, "replan_count": 0, "plan_attempts": 0,
-            "step_results": [], "evidence_ids": [], "evidence_summaries": {},
-            "status": OpsTaskStatus.PLANNING, "pending_action": None,
-            "pending_tool": None, "final_answer": None,
-            "root_cause": None, "recommendations": [], "errors": [], "report": None,
+            "task_id": task_id,
+            "alert": alert,
+            "runbook_citations": [],
+            "plan": None,
+            "plan_step_index": 0,
+            "step_count": 0,
+            "replan_count": 0,
+            "plan_attempts": 0,
+            "step_results": [],
+            "evidence_ids": [],
+            "evidence_summaries": {},
+            "status": OpsTaskStatus.PLANNING,
+            "pending_action": None,
+            "pending_tool": None,
+            "final_answer": None,
+            "root_cause": None,
+            "recommendations": [],
+            "errors": [],
+            "report": None,
         },
         config={"configurable": {"thread_id": task_id}},
     )
@@ -93,7 +123,9 @@ async def _run_variant(
         "step_count": len(steps),
         "replan_count": sum(1 for e in events if e.event_type == "replan"),
         "evidence_count": evidence_count,
-        "approval_required": sum(1 for e in events if e.event_type == "approval_required"),
+        "approval_required": sum(
+            1 for e in events if e.event_type == "approval_required"
+        ),
         "status": "completed",
     }
 
@@ -118,18 +150,29 @@ async def run_ops_eval(
     rows: list[dict] = []
     for scenario in scenarios:
         alert = {
-            "service": scenario.service, "alert_type": scenario.alert_type,
-            "severity": scenario.severity, "description": scenario.description,
-            "dry_run": True, "trace_id": None,
+            "service": scenario.service,
+            "alert_type": scenario.alert_type,
+            "severity": scenario.severity,
+            "description": scenario.description,
+            "dry_run": True,
+            "trace_id": None,
         }
         for variant in variants:
             registry = ToolRegistry()
             OpsTools(registry, sim)
             store = OpsStore(sf, OpsRepository())
-            async with AsyncSqliteSaver.from_conn_string(settings.checkpoint_path) as saver:
+            async with AsyncSqliteSaver.from_conn_string(
+                settings.checkpoint_path
+            ) as saver:
                 result = await _run_variant(
-                    sf, registry, PolicyEngine(settings, registry), store,
-                    scenario, alert, variant, saver,
+                    sf,
+                    registry,
+                    PolicyEngine(settings, registry),
+                    store,
+                    scenario,
+                    alert,
+                    variant,
+                    saver,
                 )
             rows.append(
                 {

@@ -45,13 +45,14 @@ outbox_messages                 # send_notification 本地 outbox
 
 ```python
 class OpsPlanStep(BaseModel):
-    id: str                      # s1, s2, ...
+    id: str  # s1, s2, ...
     description: str
-    tool_name: str               # 必须在 ToolRegistry 白名单
+    tool_name: str  # 必须在 ToolRegistry 白名单
     arguments: dict
     expected_signal: str
     risk_level: Literal["low", "medium", "high"]
-    requires_approval: bool      # 写工具强制 true（确定性强制，不由模型自定）
+    requires_approval: bool  # 写工具强制 true（确定性强制，不由模型自定）
+
 
 class OpsPlan(BaseModel):
     objective: str

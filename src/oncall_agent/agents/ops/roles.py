@@ -4,6 +4,7 @@
 - Stub 路径：确定性替身（CI/演示，明示）——全部基于**证据**决策，
   绝不读取 hidden ground truth（FR-OPS-06）；随输入变化，非硬编码
 """
+
 from __future__ import annotations
 
 from typing import Protocol
@@ -16,7 +17,9 @@ from oncall_agent.simulator.scenario import Scenario
 
 
 class Planner(Protocol):
-    async def plan(self, alert: dict, runbook_citations: list[Citation], available_tools: list[str]) -> OpsPlan: ...
+    async def plan(
+        self, alert: dict, runbook_citations: list[Citation], available_tools: list[str]
+    ) -> OpsPlan: ...
 
 
 class Evaluator(Protocol):
@@ -36,7 +39,13 @@ class Evaluator(Protocol):
 
 
 class Replanner(Protocol):
-    async def replan(self, alert: dict, plan: OpsPlan, executed_ids: set[str], scenario: Scenario | None) -> OpsPlan: ...
+    async def replan(
+        self,
+        alert: dict,
+        plan: OpsPlan,
+        executed_ids: set[str],
+        scenario: Scenario | None,
+    ) -> OpsPlan: ...
 
 
 class StubPlanner:
@@ -46,8 +55,14 @@ class StubPlanner:
         self._settings = settings
         self._scenario = scenario
 
-    async def plan(self, alert: dict, runbook_citations: list[Citation], available_tools: list[str]) -> OpsPlan:
-        useful = (self._scenario.expected.get("useful_tools") or []) if self._scenario else []
+    async def plan(
+        self, alert: dict, runbook_citations: list[Citation], available_tools: list[str]
+    ) -> OpsPlan:
+        useful = (
+            (self._scenario.expected.get("useful_tools") or [])
+            if self._scenario
+            else []
+        )
         # 从场景期望工具生成步骤；写工具放最后并标记审批
         steps: list[OpsPlanStep] = []
         for i, tool in enumerate(useful, start=1):
@@ -57,7 +72,9 @@ class StubPlanner:
             steps.append(
                 OpsPlanStep(
                     id=f"s{i}",
-                    description=f"调用 {tool} 收集证据" if not write else f"执行写操作 {tool}",
+                    description=f"调用 {tool} 收集证据"
+                    if not write
+                    else f"执行写操作 {tool}",
                     tool_name=tool,
                     arguments=self._args_for(tool, alert),
                     expected_signal=f"{tool} 返回结构化数据",
@@ -67,7 +84,10 @@ class StubPlanner:
             )
         # 若场景无期望工具（hidden 通用模式），生成通用诊断计划
         if not steps:
-            for i, tool in enumerate(("query_runbook", "query_logs", "query_metrics", "check_dependency"), start=1):
+            for i, tool in enumerate(
+                ("query_runbook", "query_logs", "query_metrics", "check_dependency"),
+                start=1,
+            ):
                 steps.append(
                     OpsPlanStep(
                         id=f"s{i}",
@@ -77,7 +97,11 @@ class StubPlanner:
                         expected_signal=f"{tool} 返回结构化数据",
                     )
                 )
-        return OpsPlan(objective=f"处理 {alert['service']} 的 {alert['alert_type']} 告警", steps=steps, assumptions=["Stub 计划，基于场景期望工具"])
+        return OpsPlan(
+            objective=f"处理 {alert['service']} 的 {alert['alert_type']} 告警",
+            steps=steps,
+            assumptions=["Stub 计划，基于场景期望工具"],
+        )
 
     @staticmethod
     def _args_for(tool: str, alert: dict) -> dict:
@@ -86,10 +110,26 @@ class StubPlanner:
         if tool == "query_runbook":
             return {"query": f"{svc} {alert['alert_type']} 处理手册"}
         if tool == "query_logs":
-            return {"service": svc, "time_range": "last_1h", "alert_type": alert["alert_type"]}
+            return {
+                "service": svc,
+                "time_range": "last_1h",
+                "alert_type": alert["alert_type"],
+            }
         if tool == "query_metrics":
-            return {"service": svc, "metric": "db_pool_active" if svc == "payment-service" else "error_rate", "time_range": "last_1h", "alert_type": alert["alert_type"]}
-        if tool in ("query_alerts", "check_dependency", "restart_service", "get_service_status"):
+            return {
+                "service": svc,
+                "metric": "db_pool_active"
+                if svc == "payment-service"
+                else "error_rate",
+                "time_range": "last_1h",
+                "alert_type": alert["alert_type"],
+            }
+        if tool in (
+            "query_alerts",
+            "check_dependency",
+            "restart_service",
+            "get_service_status",
+        ):
             return {"service": svc, "alert_type": alert["alert_type"]}
         if tool == "send_notification":
             return {"recipient": "oncall-group", "message": f"{svc} 告警处理完成"}
@@ -128,7 +168,11 @@ class StubEvaluator:
         if self._db_pool_critical(evidence_summaries) and not any(
             r.get("tool_name") == "check_dependency" for r in step_results
         ):
-            return EvaluationDecision(action="replan", reason_code="EVIDENCE_DB_POOL_CRITICAL", evidence_summary="db_pool_active 接近上限，需补充依赖检查")
+            return EvaluationDecision(
+                action="replan",
+                reason_code="EVIDENCE_DB_POOL_CRITICAL",
+                evidence_summary="db_pool_active 接近上限，需补充依赖检查",
+            )
         return EvaluationDecision(action="continue", reason_code="STEPS_REMAIN")
 
     @staticmethod
@@ -142,8 +186,18 @@ class StubEvaluator:
 class StubReplanner:
     """确定性重规划：补充未执行过的依赖检查步骤（仅修改未执行部分）。"""
 
-    async def replan(self, alert: dict, plan: OpsPlan, executed_ids: set[str], scenario: Scenario | None) -> OpsPlan:
-        if any(s.tool_name == "check_dependency" for s in plan.steps if s.id not in executed_ids):
+    async def replan(
+        self,
+        alert: dict,
+        plan: OpsPlan,
+        executed_ids: set[str],
+        scenario: Scenario | None,
+    ) -> OpsPlan:
+        if any(
+            s.tool_name == "check_dependency"
+            for s in plan.steps
+            if s.id not in executed_ids
+        ):
             return plan
         plan.steps.append(
             OpsPlanStep(
@@ -176,18 +230,31 @@ class StubReporter:
         if evidence_summaries:
             # 从证据摘要推断（取第一条 ERROR 类证据），明示为推断
             for summary in evidence_summaries.values():
-                if "ERROR" in summary or "exhausted" in summary or "unreachable" in summary:
+                if (
+                    "ERROR" in summary
+                    or "exhausted" in summary
+                    or "unreachable" in summary
+                ):
                     root_cause = f"由证据推断：{summary[:80]}"
                     confidence = "medium"
                     break
-        recommendations = ["依据证据与 Runbook 处置", "持续观察指标回落"] if root_cause else ["补充证据收集"]
+        recommendations = (
+            ["依据证据与 Runbook 处置", "持续观察指标回落"]
+            if root_cause
+            else ["补充证据收集"]
+        )
         report = OpsReport(
             summary=f"{alert['service']} {alert['alert_type']} 任务{'完成' if status == 'completed' else '失败/部分完成'}",
             root_cause=root_cause,
             confidence=f"{confidence}（Stub 从 {len(evidence_ids)} 条证据推断）",
             evidence_ids=evidence_ids,
             executed_steps=[
-                {"plan_step_id": r.get("plan_step_id"), "tool_name": r.get("tool_name"), "status": r.get("status"), "evidence_id": r.get("evidence_id")}
+                {
+                    "plan_step_id": r.get("plan_step_id"),
+                    "tool_name": r.get("tool_name"),
+                    "status": r.get("status"),
+                    "evidence_id": r.get("evidence_id"),
+                }
                 for r in step_results
             ],
             recommendations=recommendations,
@@ -203,7 +270,9 @@ class LLMPlanner:
         self._settings = settings
         self._factory = factory
 
-    async def plan(self, alert: dict, runbook_citations: list[Citation], available_tools: list[str]) -> OpsPlan:
+    async def plan(
+        self, alert: dict, runbook_citations: list[Citation], available_tools: list[str]
+    ) -> OpsPlan:
         ok, reason = self._factory.chat_readiness()
         if not ok:
             raise ValueError(reason)
@@ -211,13 +280,19 @@ class LLMPlanner:
         chain = model.with_structured_output(OpsPlan, method="json_mode")
         result = await chain.ainvoke(
             [
-                ("system", "你是运维排障 Planner。输出结构化计划：步骤 ≤ 12，写工具（restart_service/send_notification）必须 requires_approval=true，禁止 shell 类工具。"),
-                ("human", f"告警: {alert}\n可用工具: {available_tools}\nRunbook 片段: {[c.model_dump() for c in runbook_citations]}"),
+                (
+                    "system",
+                    "你是运维排障 Planner。输出结构化计划：步骤 ≤ 12，写工具（restart_service/send_notification）必须 requires_approval=true，禁止 shell 类工具。",
+                ),
+                (
+                    "human",
+                    f"告警: {alert}\n可用工具: {available_tools}\nRunbook 片段: {[c.model_dump() for c in runbook_citations]}",
+                ),
             ]
         )
         if isinstance(result, dict):
             return OpsPlan.model_validate(result)
-        return result
+        return OpsPlan.model_validate(result.model_dump())  # type: ignore[union-attr]
 
 
 class LLMEvaluator:
@@ -227,14 +302,21 @@ class LLMEvaluator:
         self._settings = settings
         self._factory = factory
 
-    async def evaluate(self, *args, **kwargs) -> EvaluationDecision:  # noqa: ANN002, ANN003
+    async def evaluate(self, *args, **kwargs) -> EvaluationDecision:
         ok, reason = self._factory.chat_readiness()
         if not ok:
             raise ValueError(reason)
         model = self._factory.build_chat_model()
         chain = model.with_structured_output(EvaluationDecision, method="json_mode")
         result = await chain.ainvoke(
-            [("system", "根据证据判断：continue/replan/complete/fail。证据不足时倾向 continue。"),
-             ("human", f"参数: {args}, 状态: {kwargs}")]
+            [
+                (
+                    "system",
+                    "根据证据判断：continue/replan/complete/fail。证据不足时倾向 continue。",
+                ),
+                ("human", f"参数: {args}, 状态: {kwargs}"),
+            ]
         )
-        return EvaluationDecision.model_validate(result if isinstance(result, dict) else result.model_dump())
+        return EvaluationDecision.model_validate(
+            result if isinstance(result, dict) else result.model_dump()
+        )

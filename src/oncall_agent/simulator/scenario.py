@@ -1,4 +1,5 @@
 """故障场景定义（FR-OPS-06）：版本化 fixture + ground truth；隐藏集不向 Agent 暴露 GT。"""
+
 from __future__ import annotations
 
 import json
@@ -23,7 +24,7 @@ class Scenario:
     expected: dict = field(default_factory=dict)
 
     @classmethod
-    def from_file(cls, path: Path) -> "Scenario":
+    def from_file(cls, path: Path) -> Scenario:
         raw = json.loads(path.read_text(encoding="utf-8"))
         alert = raw["alert"]
         return cls(

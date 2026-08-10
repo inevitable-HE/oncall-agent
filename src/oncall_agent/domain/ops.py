@@ -1,13 +1,14 @@
 """领域模型：运维任务/步骤/审批/事件（业务库权威，G6）。"""
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class OpsTaskStatus:

@@ -4,6 +4,7 @@
 - 虚拟时钟保证同场景同配置可重复播放
 - 边界：不写业务库、不是 Agent；hidden ground truth 不对外暴露
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -23,14 +24,18 @@ class IncidentSimulator:
         return None
 
     # ---- 只读查询（按 service / time_range / alert_type 分支）----
-    def query_logs(self, service: str, time_range: str, alert_type: str = "") -> list[dict]:
+    def query_logs(
+        self, service: str, time_range: str, alert_type: str = ""
+    ) -> list[dict]:
         sc = self._scenario_by(service, alert_type)
         if sc is None:
             return []
         t = self._window(time_range)
         return [ln for ln in sc.logs if ln.get("t", 0) <= t]
 
-    def query_metrics(self, service: str, metric: str, time_range: str, alert_type: str = "") -> list[dict]:
+    def query_metrics(
+        self, service: str, metric: str, time_range: str, alert_type: str = ""
+    ) -> list[dict]:
         sc = self._scenario_by(service, alert_type)
         if sc is None:
             return []
@@ -45,9 +50,7 @@ class IncidentSimulator:
         sc = self._scenario_by(service, alert_type)
         if sc is None:
             return []
-        return [
-            {"service": svc, "status": st} for svc, st in sc.dependencies.items()
-        ]
+        return [{"service": svc, "status": st} for svc, st in sc.dependencies.items()]
 
     def service_status(self, service: str, alert_type: str = "") -> dict | None:
         sc = self._scenario_by(service, alert_type)
@@ -55,7 +58,7 @@ class IncidentSimulator:
 
     # ---- 写操作（模拟副作用：修改模拟服务状态，真实状态流转）----
     def restart_service(self, service: str) -> dict:
-        sc = self._scenario_by_service(service)
+        sc = self._scenario_by(service, "")
         if sc is None:
             return {"service": service, "status": "unknown", "restarted": False}
         sc.service_status["status"] = "restarting"
@@ -77,7 +80,15 @@ class IncidentSimulator:
         if time_range == "all":
             return 10_000
         if time_range.endswith("m"):
-            return int(time_range[5:-1]) if time_range.startswith("last_") else int(time_range[:-1])
+            return (
+                int(time_range[5:-1])
+                if time_range.startswith("last_")
+                else int(time_range[:-1])
+            )
         if time_range.endswith("h"):
-            return int(time_range[5:-1]) * 60 if time_range.startswith("last_") else int(time_range[:-1]) * 60
+            return (
+                int(time_range[5:-1]) * 60
+                if time_range.startswith("last_")
+                else int(time_range[:-1]) * 60
+            )
         return 60

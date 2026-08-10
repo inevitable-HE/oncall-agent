@@ -1,4 +1,5 @@
 """OpsRepository：运维业务状态权威持久化（G6 / ADR-015）。"""
+
 from __future__ import annotations
 
 import json
@@ -11,7 +12,6 @@ from oncall_agent.domain.ops import (
     ApprovalEntity,
     OpsEventEntity,
     OpsStepEntity,
-    OpsStepStatus,
     OpsTaskEntity,
     OutboxEntity,
 )
@@ -131,7 +131,9 @@ class OpsRepository:
         """幂等键查询：同 (task_id, plan_step_id) 已执行 → 防 resume 重复副作用。"""
         stmt = (
             select(OpsStepORM)
-            .where(OpsStepORM.task_id == task_id, OpsStepORM.plan_step_id == plan_step_id)
+            .where(
+                OpsStepORM.task_id == task_id, OpsStepORM.plan_step_id == plan_step_id
+            )
             .limit(1)
         )
         row = (await db.execute(stmt)).scalar_one_or_none()
@@ -152,7 +154,11 @@ class OpsRepository:
         )
 
     async def list_steps(self, db: AsyncSession, task_id: str) -> list[OpsStepEntity]:
-        stmt = select(OpsStepORM).where(OpsStepORM.task_id == task_id).order_by(OpsStepORM.created_at)
+        stmt = (
+            select(OpsStepORM)
+            .where(OpsStepORM.task_id == task_id)
+            .order_by(OpsStepORM.created_at)
+        )
         rows = (await db.execute(stmt)).scalars().all()
         return [
             OpsStepEntity(
@@ -225,7 +231,9 @@ class OpsRepository:
             )
         )
 
-    async def get_evidence(self, db: AsyncSession, evidence_id: str) -> EvidenceEntity | None:
+    async def get_evidence(
+        self, db: AsyncSession, evidence_id: str
+    ) -> EvidenceEntity | None:
         row = await db.get(EvidenceORM, evidence_id)
         if row is None:
             return None
@@ -243,8 +251,14 @@ class OpsRepository:
         )
 
     # ---- Events（SSE 回放权威，G7）----
-    async def add_event(self, db: AsyncSession, task_id: str, event_type: str, data: dict) -> int:
-        row = OpsEventORM(task_id=task_id, event_type=event_type, data=json.dumps(data, ensure_ascii=False))
+    async def add_event(
+        self, db: AsyncSession, task_id: str, event_type: str, data: dict
+    ) -> int:
+        row = OpsEventORM(
+            task_id=task_id,
+            event_type=event_type,
+            data=json.dumps(data, ensure_ascii=False),
+        )
         db.add(row)
         await db.flush()
         return row.event_id
@@ -280,10 +294,17 @@ class OpsRepository:
             )
         )
 
-    async def list_outbox(self, db: AsyncSession, status: str = "pending") -> list[OutboxEntity]:
+    async def list_outbox(
+        self, db: AsyncSession, status: str = "pending"
+    ) -> list[OutboxEntity]:
         stmt = select(OutboxORM).where(OutboxORM.status == status)
         rows = (await db.execute(stmt)).scalars().all()
         return [
-            OutboxEntity(id=r.id, recipient=r.recipient, payload=json.loads(r.payload), status=r.status)
+            OutboxEntity(
+                id=r.id,
+                recipient=r.recipient,
+                payload=json.loads(r.payload),
+                status=r.status,
+            )
             for r in rows
         ]

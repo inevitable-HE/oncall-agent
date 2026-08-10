@@ -1,4 +1,5 @@
 """OpsState 与结构化 OpsReport（Spec：单一 StateGraph 共享状态；Reporter 结构化输出）。"""
+
 from __future__ import annotations
 
 from operator import add
@@ -33,6 +34,7 @@ class OpsState(TypedDict):
 
 class OpsPlanStep(BaseModel):
     """Planner 结构化输出（FR-OPS-01 / M3 Plan §3）。"""
+
     id: str
     description: str
     tool_name: str
@@ -57,6 +59,7 @@ class EvaluationDecision(BaseModel):
 
 class OpsReport(BaseModel):
     """结构化报告（用户要求 1）：避免只有自然语言。"""
+
     summary: str
     root_cause: str | None = None
     confidence: str = ""  # high | medium | low（附依据说明）

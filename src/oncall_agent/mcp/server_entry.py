@@ -4,6 +4,7 @@ P0 最小验证：lookup_service_owner（只读）。
 未来可替换为真实 CMDB / PagerDuty / Kubernetes 等 MCP Server——ToolRegistry 的
 <server>.<tool> 命名空间与 Tool contract 保持不变（M3 实现要求 2）。
 """
+
 from __future__ import annotations
 
 import asyncio

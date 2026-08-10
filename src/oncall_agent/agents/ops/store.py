@@ -1,7 +1,6 @@
 """OpsStore：图节点对业务库/事件表的访问封装（G6：业务库权威；G7：事件双写）。"""
-from __future__ import annotations
 
-from typing import Any
+from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -13,7 +12,9 @@ from oncall_agent.infrastructure.db.ops_repository import OpsRepository
 class OpsStore:
     """图节点可用的持久化助手：事件立即落表（SSE 回放权威），任务/步骤/审批同步。"""
 
-    def __init__(self, session_factory: async_sessionmaker[AsyncSession], repo: OpsRepository) -> None:
+    def __init__(
+        self, session_factory: async_sessionmaker[AsyncSession], repo: OpsRepository
+    ) -> None:
         self._sf = session_factory
         self._repo = repo
 
@@ -54,12 +55,18 @@ class OpsStore:
     ) -> None:
         async with self._sf() as db:
             await self._repo.update_step_result(
-                db, step_id, status=status, output_summary=output_summary,
-                duration_ms=duration_ms, evidence_id=evidence_id,
+                db,
+                step_id,
+                status=status,
+                output_summary=output_summary,
+                duration_ms=duration_ms,
+                evidence_id=evidence_id,
             )
             await db.commit()
 
-    async def get_step_by_plan_key(self, task_id: str, plan_step_id: str) -> OpsStepEntity | None:
+    async def get_step_by_plan_key(
+        self, task_id: str, plan_step_id: str
+    ) -> OpsStepEntity | None:
         async with self._sf() as db:
             return await self._repo.get_step_by_plan_key(db, task_id, plan_step_id)
 
@@ -74,11 +81,15 @@ class OpsStore:
             await self._repo.set_status(db, approval.task_id, "waiting_approval")
             await db.commit()
 
-    async def get_pending_approval(self, task_id: str, step_id: str) -> ApprovalEntity | None:
+    async def get_pending_approval(
+        self, task_id: str, step_id: str
+    ) -> ApprovalEntity | None:
         async with self._sf() as db:
             return await self._repo.get_approval(db, task_id, step_id)
 
-    async def finalize_approval(self, task_id: str, step_id: str, approver: str, decision: str) -> None:
+    async def finalize_approval(
+        self, task_id: str, step_id: str, approver: str, decision: str
+    ) -> None:
         async with self._sf() as db:
             row = await self._repo.get_approval(db, task_id, step_id)
             if row is not None:

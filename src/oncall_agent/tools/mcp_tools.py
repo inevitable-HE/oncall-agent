@@ -7,13 +7,12 @@
 - 未来替换：CMDB / PagerDuty / Kubernetes 等真实 MCP Server 只需替换 command/args，
   Registry 契约不变（M3 实现要求 2）
 """
+
 from __future__ import annotations
 
 import logging
 import os
-import sys
-from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 from pydantic import BaseModel, create_model
 
@@ -27,7 +26,9 @@ logger = logging.getLogger("oncall_agent.mcp")
 class McpTool:
     """MCP 工具包装：inputSchema → Pydantic 动态模型；每次调用按需重连 stdio（本地 server 廉价、健壮）。"""
 
-    def __init__(self, server_name: str, tool_name: str, server_params, input_schema: dict) -> None:  # type: ignore[no-untyped-def]
+    def __init__(
+        self, server_name: str, tool_name: str, server_params, input_schema: dict
+    ) -> None:  # type: ignore[no-untyped-def]
         self.server_name = server_name
         self.tool_name = tool_name
         self._params = server_params
@@ -39,15 +40,23 @@ class McpTool:
             from mcp import ClientSession
             from mcp.client.stdio import stdio_client
 
-            async with stdio_client(self._params) as (read, write):
+            async with stdio_client(self._params) as (read, write):  # noqa: SIM117
                 async with ClientSession(read, write) as session:
                     if hasattr(session, "initialize"):
                         await session.initialize()
                     res = await session.call_tool(self.tool_name, args.model_dump())
-                    text = "".join(c.text for c in res.content if getattr(c, "type", "") == "text")
-                    return ToolResult(tool_name=self.name, status="success", data={"result": text[:500]})  # 输出截断（§10.4）
+                    text = "".join(
+                        str(getattr(c, "text", "") or "") for c in res.content
+                    )
+                    return ToolResult(
+                        tool_name=self.name,
+                        status="success",
+                        data={"result": text[:500]},
+                    )  # 输出截断（§10.4）
         except Exception as e:  # noqa: BLE001 — 归一化为结构化错误
-            return ToolResult(tool_name=self.name, status="error", error=f"MCP_UNAVAILABLE: {e}")
+            return ToolResult(
+                tool_name=self.name, status="error", error=f"MCP_UNAVAILABLE: {e}"
+            )
 
 
 def _schema_to_model(name: str, schema: dict) -> type[BaseModel]:
@@ -56,7 +65,7 @@ def _schema_to_model(name: str, schema: dict) -> type[BaseModel]:
     fields: dict[str, Any] = {}
     required = set(schema.get("required", []) or [])
     for fname, fspec in props.items():
-        ftype = str
+        ftype: Any = str
         if fspec.get("type") == "integer":
             ftype = int
         elif fspec.get("type") == "number":
@@ -80,7 +89,7 @@ async def register_mcp_tools(registry: ToolRegistry, settings: Settings) -> list
             args=settings.mcp_server_args,
             env={**os.environ, "PYTHONIOENCODING": "utf-8"},
         )
-        async with stdio_client(params) as (read, write):
+        async with stdio_client(params) as (read, write):  # noqa: SIM117
             async with ClientSession(read, write) as session:
                 if hasattr(session, "initialize"):
                     await session.initialize()
@@ -88,7 +97,11 @@ async def register_mcp_tools(registry: ToolRegistry, settings: Settings) -> list
                 registered: list[str] = []
                 for t in tools.tools:
                     # MCP 2.0 Tool 属性为 input_schema（snake_case）
-                    schema = getattr(t, "input_schema", None) or getattr(t, "inputSchema", None) or {}
+                    schema = (
+                        getattr(t, "input_schema", None)
+                        or getattr(t, "inputSchema", None)
+                        or {}
+                    )
                     wrapped = McpTool("spike-mcp", t.name, params, schema)
                     registry.register(
                         wrapped,

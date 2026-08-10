@@ -1,4 +1,5 @@
 """运维路由（M3 Plan §9）：tasks 创建/详情/events(SSE)/approve（幂等）。"""
+
 from __future__ import annotations
 
 import json
@@ -67,13 +68,17 @@ async def task_events(request: Request, task_id: str):
         events = await svc.get_events(task_id, last_id)
         for ev in events:
             yield ServerSentEvent(
-                json.dumps(ev.data, ensure_ascii=False), event=ev.event_type, id=str(ev.event_id)
+                json.dumps(ev.data, ensure_ascii=False),
+                event=ev.event_type,
+                id=str(ev.event_id),
             )
 
     return EventSourceResponse(
         gen(),
         ping=15,  # G4 冻结：约 15s heartbeat
-        ping_message_factory=lambda: ServerSentEvent(json.dumps({"t": "hb"}), event="heartbeat"),
+        ping_message_factory=lambda: ServerSentEvent(
+            json.dumps({"t": "hb"}), event="heartbeat"
+        ),
     )
 
 
