@@ -1,0 +1,21 @@
+# OnCall Agent 一键启动（AC-01）
+# 本地演示使用 Milvus Lite（数据文件挂载 volume），无需 Milvus 容器；
+# 正式 profile 可在 milvus-standalone 服务启用后通过 ONCALL_MILVUS_URI 指向 http://milvus:19530
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: sqlite+aiosqlite:///./data/oncall.db
+      ONCALL_MILVUS_URI: ./data/milvus_lite.db
+      CHECKPOINT_PATH: ./data/checkpoint.db
+    volumes:
+      - ./data:/app/data
+
+  web:
+    build: ./apps/web
+    ports:
+      - "8080:80"
+    depends_on:
+      - api

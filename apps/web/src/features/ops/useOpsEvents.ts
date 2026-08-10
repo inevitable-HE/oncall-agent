@@ -37,11 +37,24 @@ export function useOpsEvents(taskId: string | null) {
     if (!taskId) return;
     dispatch({ type: "status", status: "open" });
     const es = new EventSource(`/api/v1/ops/tasks/${taskId}/events`);
-    es.onmessage = (msg) => {
+    // 后端发送命名事件（event: plan_created 等）——onmessage 只接收匿名事件，须按名注册
+    const TYPES = ["task_status", "plan_created", "step_started", "step_completed", "replan", "approval_required", "report", "done", "error"];
+    const handle = (msg: MessageEvent) => {
       try {
-        dispatch({ type: "append", event: { id: Number(msg.lastEventId), event: "message", data: JSON.parse(msg.data) } });
+        dispatch({
+          type: "append",
+          event: { id: Number(msg.lastEventId) || Date.now(), event: (msg as unknown as { type?: string }).type ?? "message", data: JSON.parse(String(msg.data)) },
+        });
       } catch {
         /* heartbeat/非 JSON 忽略 */
+      }
+    };
+    for (const t of TYPES) es.addEventListener(t, handle);
+    es.onmessage = (msg) => {
+      try {
+        dispatch({ type: "append", event: { id: Number(msg.lastEventId) || Date.now(), event: "message", data: JSON.parse(String(msg.data)) } });
+      } catch {
+        /* 忽略 */
       }
     };
     es.onopen = () => dispatch({ type: "status", status: "open" });

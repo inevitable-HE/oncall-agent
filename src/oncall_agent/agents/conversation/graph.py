@@ -68,6 +68,7 @@ def make_graph(
         events: list[ToolEvent] = []
         messages: list[ToolMessage] = []
         observations: list[str] = []
+        collected_citations: list[Citation] = []
         for cand in state["pending_tool_calls"]:
             # 实现约束 1：校验通过后才发 tool_start，避免虚假事件
             validated, err = await registry.validate(cand.name, cand.arguments)
@@ -106,6 +107,7 @@ def make_graph(
                 )
             )
             result = await registry.execute(cand.name, validated)
+            collected_citations.extend(result.citations)  # 知识工具引用（G4 citation 数据源）
             events.append(
                 ToolEvent(
                     event="tool_result",
@@ -125,10 +127,12 @@ def make_graph(
                     tool_call_id=cand.call_id,
                 )
             )
+        # 知识工具引用汇入 state.citations（G4 citation 事件的数据源，M4 修复契约缺口）
         return {
             "tool_events": events,
             "messages": messages,
             "observations": observations,
+            "citations": state["citations"] + collected_citations,
             "tool_call_count": len(state["pending_tool_calls"]),
             "pending_tool_calls": [],
         }

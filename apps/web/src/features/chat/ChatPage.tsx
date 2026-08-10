@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge, statusTone } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Card, CardTitle } from "../../components/ui/card";
@@ -10,6 +10,15 @@ export function ChatPage() {
   const [memoryMode, setMemoryMode] = useState("window");
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Array<{ role: string; content: string }>>([]);
+  const lastAnswerRef = useRef("");
+
+  // 流结束后将最终回答落为消息气泡（state 由 reducer 更新，避免过时闭包）
+  useEffect(() => {
+    if (state.status === "done" && state.answer && state.answer !== lastAnswerRef.current) {
+      lastAnswerRef.current = state.answer;
+      setMessages((m) => [...m, { role: "assistant", content: state.answer }]);
+    }
+  }, [state.status, state.answer]);
 
   const submit = async () => {
     const msg = input.trim();
@@ -17,7 +26,6 @@ export function ChatPage() {
     setMessages((m) => [...m, { role: "user", content: msg }]);
     setInput("");
     await send(sessionId, msg, memoryMode);
-    setMessages((m) => [...m, { role: "assistant", content: state.answer }]);
   };
 
   return (

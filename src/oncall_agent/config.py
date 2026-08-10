@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -38,7 +39,8 @@ class Settings(BaseSettings):
     reranker_api_key: str | None = None
 
     # MILVUS_*
-    milvus_uri: str = "./data/milvus_lite.db"
+    # ONCALL_MILVUS_URI 别名：避免与 pymilvus 自身的 MILVUS_URI 环境变量冲突（M1 已记录）
+    milvus_uri: str = Field(default="./data/milvus_lite.db", validation_alias=AliasChoices("MILVUS_URI", "ONCALL_MILVUS_URI"))
     milvus_collection: str = "oncall_chunks"
 
     # DATABASE_*

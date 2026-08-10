@@ -65,7 +65,8 @@ export function useChatStream() {
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
-        for (const line of lines) {
+        for (const raw of lines) {
+          const line = raw.replace(/\r$/, ""); // sse-starlette 行尾 \r\n
           if (line.startsWith("event:")) block.event = line.slice(6).trim();
           else if (line.startsWith("id:")) block.id = line.slice(3).trim();
           else if (line.startsWith("data:")) block.data = line.slice(5).trim();
