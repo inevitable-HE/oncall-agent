@@ -22,6 +22,9 @@ def ops_client(tmp_path):
         upload_dir=str(tmp_path / "uploads"),
         checkpoint_path=str(tmp_path / "ck.db"),
         ops_dry_run=False,
+        llm_provider="fake",
+        embedding_provider="fake",
+        reranker_enabled=False,
     )
     asyncio.run(init_db(settings.database_url))
     app = create_app(settings)

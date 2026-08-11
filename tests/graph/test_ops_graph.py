@@ -33,6 +33,9 @@ def env(tmp_path):
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'g.db'}",
         checkpoint_path=str(tmp_path / "ck.db"),
         ops_dry_run=True,
+        llm_provider="fake",
+        embedding_provider="fake",
+        reranker_enabled=False,
     )
     asyncio.run(init_db(settings.database_url))
     sf = make_session_factory(settings.database_url)

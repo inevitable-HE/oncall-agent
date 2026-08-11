@@ -17,7 +17,7 @@ def chat_service(tmp_path):
     url = f"sqlite+aiosqlite:///{tmp_path / 'g.db'}"
     asyncio.run(init_db(url))
     sf = make_session_factory(url)
-    s = Settings(agent_max_tool_calls=8)
+    s = Settings(agent_max_tool_calls=8, llm_provider="fake", embedding_provider="fake")
     return ChatService(s, sf, ModelFactory(s))
 
 
@@ -36,9 +36,15 @@ def test_g02_single_tool_then_answer(chat_service, tmp_path):
     url = f"sqlite+aiosqlite:///{tmp_path / 'g1.db'}"
     asyncio.run(init_db(url))
     svc = ChatService(
-        Settings(agent_max_tool_calls=1),
+        Settings(
+            agent_max_tool_calls=1, llm_provider="fake", embedding_provider="fake"
+        ),
         make_session_factory(url),
-        ModelFactory(Settings(agent_max_tool_calls=1)),
+        ModelFactory(
+            Settings(
+                agent_max_tool_calls=1, llm_provider="fake", embedding_provider="fake"
+            )
+        ),
     )
     r = _chat(svc, "s2", "订单服务当前状态如何")
     assert len(r["tool_calls"]) == 1

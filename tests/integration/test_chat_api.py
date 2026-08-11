@@ -21,6 +21,9 @@ def chat_client(tmp_path):
         upload_dir=str(tmp_path / "uploads"),
         memory_window_messages=4,
         memory_summary_trigger_tokens=60,
+        llm_provider="fake",
+        embedding_provider="fake",
+        reranker_enabled=False,
     )
     asyncio.run(init_db(settings.database_url))
     app = create_app(settings)

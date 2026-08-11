@@ -28,6 +28,9 @@ def app_client(tmp_path):
         split_strategy="structure",
         split_chunk_tokens=60,
         split_overlap_tokens=10,
+        llm_provider="fake",  # 测试密封：不读取 .env 真实 key
+        embedding_provider="fake",
+        reranker_enabled=False,
     )
     import asyncio
 
