@@ -24,7 +24,8 @@ OnCall Agent 是一个面向 AI 应用开发岗位面试答辩的演示项目：
 
 ## 当前状态
 
-**Design Frozen（2026-08-08）**：技术设计 §25 十二项与 G 系列缺口已全部决议（ADR-013~017 及下方冻结记录），用户确认冻结。当前进行 **Milestone 0 Spike**：仅验证 7 项基础能力（Model Provider / StateGraph / Checkpoint / Tool Calling / Milvus / SSE / MCP stdio），禁止开展业务开发；计划与验收标准见 `docs/milestones/m0-spike-plan.md`。获批后逐里程碑实现、测试、展示证据。
+**全部里程碑完成（M0~M5，2026-08-11）**：设计冻结（2026-08-08，ADR-013~017）→ M0 Spike（7/7）→ M1 RAG → M2 对话 → M3 运维 → M4 前端/E2E → M5 Hardening+评测+答辩材料。后端 76 测试 + mypy/ruff 全绿；E2E 6/6；四组对照评测可复现（`uv run python -m oncall_agent.evaluation all`）；面试材料在 `docs/interview/`。
+**待办**：R-1~R-5 真实模型验证需 DeepSeek key（`uv run python scripts/verify_real_models.py`）；docker compose 实跑待 Docker 环境。
 
 ## 技术栈（已确定，实现时锁定版本）
 
