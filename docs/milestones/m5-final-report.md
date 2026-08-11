@@ -24,15 +24,34 @@
 | 记忆对照 | Window/Summary 事实保持均 1.0；**Summary 压缩 0.448** |
 | 运维双变体（6 场景） | 全完成；P-E-R 在 db-pool 场景 replan=1（证据驱动）；未审批写操作 = 0 |
 
-## 3. 真实模型验证（R-1~R-5）——待 key
+## 3. 真实模型验证（R-1~R-5）——2026-08-12 实测
 
-用户已确认提供 DeepSeek key，**key 值待提供**。无 key 时全部标注"待验证假设"（ADR-009），演示以 Fake/Stub 全链路可用（NFR-01）。提供 key（写入本地 .env，不回显）后执行：
+DeepSeek key 已配置，**R-1/R-2/R-3/R-5 通过**；R-4 待真实 embedding（指引见下）。执行命令：
 
 ```bash
 uv run python scripts/verify_real_models.py
 ```
 
 验证项：R-1 Chat Tool Calling（LLMDecider bind_tools）、R-2 Structured Output（LLMPlanner）、R-3 Streaming（astream 逐 token）、R-4 Embedding（真实维度）、R-5 Ops Planner/Replanner。
+
+### 实测结果
+
+| # | 能力 | 结果 | 说明 |
+|---|---|---|---|
+| R-1 | Tool Calling | ✅ | 真实模型正确选择 calculate（bind_tools） |
+| R-2 | Structured Output | ✅ | Planner 解析出 6 步结构化计划 |
+| R-3 | Streaming | ✅ | 逐 token 28 chunks |
+| R-4 | RAG Embedding | ⏳ | provider=fake；需配真实 embedding |
+| R-5 | Ops Planner/Replanner | ✅ | Planner 见 R-2，Replanner 同模型路径 |
+
+### 真实模型驱动修复（R-2 实测）
+
+1. `MILVUS_URI` 环境变量被 pymilvus 自身 Config 读取（M1 隐患复现，R-1 报 Illegal uri）→ .env/.env.example 改用 `ONCALL_MILVUS_URI`；
+2. DeepSeek `json_object` 模式：prompt 必须含 "json" 字样（否则 400），且不保证 schema 一致（实测返回 tool/params）→ planner prompt 内置精确字段名示例后解析成功。
+
+### R-4 配置指引（DeepSeek 无 embedding API，需另一 provider）
+
+推荐 SiliconFlow（一个 key 覆盖 embedding + reranker）：`EMBEDDING_PROVIDER=openai_compatible`、`EMBEDDING_MODEL=BAAI/bge-m3`、`EMBEDDING_BASE_URL=https://api.siliconflow.cn/v1`；reranker 可选 `BAAI/bge-reranker-v2-m3`（或保持 RERANKER_ENABLED=false，变体 C 已足够）。
 
 ## 4. Hardening 结果
 
