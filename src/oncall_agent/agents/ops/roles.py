@@ -282,7 +282,13 @@ class LLMPlanner:
             [
                 (
                     "system",
-                    "你是运维排障 Planner。输出结构化计划：步骤 ≤ 12，写工具（restart_service/send_notification）必须 requires_approval=true，禁止 shell 类工具。",
+                    # DeepSeek json_object 模式不保证 schema 一致（R-2 实测返回 tool/params）——
+                    # 必须在 prompt 中给出精确字段名示例
+                    "你是运维排障 Planner。以 JSON 格式输出计划（json 对象），严格使用以下字段名："
+                    "{\"objective\": \"目标\", \"steps\": [{\"id\": \"s1\", \"description\": \"描述\", "
+                    "\"tool_name\": \"工具名\", \"arguments\": {\"service\": \"payment-service\"}, "
+                    "\"expected_signal\": \"预期信号\", \"risk_level\": \"low\", \"requires_approval\": false}], "
+                    "\"assumptions\": []}。步骤 ≤ 12；写工具（restart_service/send_notification）必须 requires_approval=true；禁止 shell 类工具。",
                 ),
                 (
                     "human",
@@ -312,7 +318,7 @@ class LLMEvaluator:
             [
                 (
                     "system",
-                    "根据证据判断：continue/replan/complete/fail。证据不足时倾向 continue。",
+                    "根据证据判断，输出 JSON 格式（json 对象）：continue/replan/complete/fail。证据不足时倾向 continue。",
                 ),
                 ("human", f"参数: {args}, 状态: {kwargs}"),
             ]
