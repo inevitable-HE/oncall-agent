@@ -20,9 +20,10 @@ export default defineConfig({
     },
     {
       // 后端：独立 E2E 环境（隔离 DB/Milvus/checkpoint，避免多进程共享 dev 库导致 collection released）
-      command: "uv run alembic upgrade head && uv run uvicorn apps.api.main:app --port 8000",
+      // 每次全新 E2E 环境：清理残留数据（Windows 文件锁）→ 迁移 → 启动
+      command: "bash scripts/e2e_backend.sh",
       url: "http://localhost:8000/health/live",
-      reuseExistingServer: false, // 每次全新 E2E 环境（beforeAll 重播种子），保证确定性
+      reuseExistingServer: false,
       cwd: repoRoot,
       env: {
         DATABASE_URL: "sqlite+aiosqlite:///./data/e2e.db",

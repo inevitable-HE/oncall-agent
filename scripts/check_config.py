@@ -12,6 +12,15 @@ from oncall_agent.config import Settings
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# Windows GBK 控制台兼容：统一 UTF-8 输出
+import sys as _sys
+
+if hasattr(_sys.stdout, "reconfigure"):
+    try:
+        _sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except (OSError, ValueError):
+        pass
+
 
 def main() -> int:
     issues: list[str] = []

@@ -10,6 +10,11 @@ test.beforeAll(async ({ request }) => {
   form.append("file", new Blob([content], { type: "text/markdown" }), SEED_DOC);
   const resp = await request.post("http://localhost:8000/api/v1/documents/upload", { multipart: { file: { name: SEED_DOC, mimeType: "text/markdown", buffer: content } } });
   expect(resp.ok()).toBeTruthy();
+  // 预热检索：强制全新 Milvus 集合完成 load/index，避免首次检索竞态（collection released）
+  const warm = await request.post("http://localhost:8000/api/v1/rag/query", {
+    data: { query: "数据库连接池", debug: true },
+  });
+  expect(warm.ok()).toBeTruthy();
 });
 
 test("E-01 知识库：上传 → 列表 → 版本详情", async ({ page }) => {
