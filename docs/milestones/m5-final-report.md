@@ -41,7 +41,7 @@ uv run python scripts/verify_real_models.py
 | R-1 | Tool Calling | ✅ | 真实模型正确选择 calculate（bind_tools） |
 | R-2 | Structured Output | ✅ | Planner 解析出 6 步结构化计划 |
 | R-3 | Streaming | ✅ | 逐 token 28 chunks |
-| R-4 | RAG Embedding | ⏳ | provider=fake；需配真实 embedding |
+| R-4 | RAG Embedding + Rerank | ✅ | SiliconFlow bge-m3（1024 维）+ bge-reranker-v2-m3 真实调用通过 |
 | R-5 | Ops Planner/Replanner | ✅ | Planner 见 R-2，Replanner 同模型路径 |
 
 ### 真实模型驱动修复（R-2 实测）
@@ -49,9 +49,15 @@ uv run python scripts/verify_real_models.py
 1. `MILVUS_URI` 环境变量被 pymilvus 自身 Config 读取（M1 隐患复现，R-1 报 Illegal uri）→ .env/.env.example 改用 `ONCALL_MILVUS_URI`；
 2. DeepSeek `json_object` 模式：prompt 必须含 "json" 字样（否则 400），且不保证 schema 一致（实测返回 tool/params）→ planner prompt 内置精确字段名示例后解析成功。
 
-### R-4 配置指引（DeepSeek 无 embedding API，需另一 provider）
+### 真实模型四变体数据（SiliconFlow embedding + reranker，2026-08-21）
 
-推荐 SiliconFlow（一个 key 覆盖 embedding + reranker）：`EMBEDDING_PROVIDER=openai_compatible`、`EMBEDDING_MODEL=BAAI/bge-m3`、`EMBEDDING_BASE_URL=https://api.siliconflow.cn/v1`；reranker 可选 `BAAI/bge-reranker-v2-m3`（或保持 RERANKER_ENABLED=false，变体 C 已足够）。
+| 变体 | recall@k | MRR | cit-P | cit-R | 拒答 | 延迟 |
+|---|---|---|---|---|---|---|
+| A Dense-only | 1.0 | 0.805 | 0.302 | 1.0 | 1.0 | 3.9s |
+| B BM25-only | 1.0 | 0.943 | 0.353 | 1.0 | 0.7 | — |
+| D Fusion+Rerank | 1.0 | 0.862 | 0.339 | 1.0 | 1.0 | 2.5s |
+
+真实模型下 A 变体 MRR 0.805（Fake 随机向量时 0.52）；BM25 中文预分词结论保持（B 变体 MRR 0.943）；拒答正确率 1.0（真实 LLM 正确判"证据不足"）。报告文件 `reports/evals/rag_v1_*.md`（llm/embedding/reranker 配置快照）。
 
 ## 4. Hardening 结果
 
