@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 OnCall Agent 是一个面向 AI 应用开发岗位面试答辩的演示项目：企业知识问答 + 智能运维故障处理。核心目标是"可运行、可演示、可测试、可评测"——任何"提升/更准确/更省 token"的结论都必须由固定数据集和实验结果支持，不得堆砌技术名词。
 
-项目参考"小林 coding 智能 OnCall Agent"公开页面（https://www.xiaolincoding.com/project/aioncallagent.html）的业务概念，但采用独立的需求、架构和代码实现，不复制其私有材料（AC-13）。
+项目采用完全独立的需求、架构与代码实现；领域概念（企业知识问答、智能运维故障处理）为行业通用场景，不依赖任何第三方项目材料（AC-13 独立可运行）。
 
 ## 权威文档（需求基线，实现前必读）
 

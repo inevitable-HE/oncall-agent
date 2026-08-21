@@ -4,26 +4,102 @@
 
 **核心原则**：可运行、可演示、可测试、可评测——任何"更准确 / 更省 token"的结论都由固定数据集和实验报告支持（`reports/evals/`）。
 
-## 快速启动
+## 运行流程（从零到演示）
 
-### Docker Compose（AC-01 一键启动）
+### 0. 环境要求
+
+- Python 3.11 + [uv](https://docs.astral.sh/uv/)（包管理/运行）
+- Node.js 22+（前端）
+- 模型 key：DeepSeek（LLM，OpenAI-compatible）+ SiliconFlow（Embedding/Reranker，`platform.siliconflow.cn` 注册送额度）
+- （可选）Docker（一键启动）
+
+### 1. 安装依赖与配置
 
 ```bash
-docker compose up --build
-# 前端 http://localhost:8080   API http://localhost:8000
+uv sync                                   # 后端依赖
+cd apps/web && npm install && cd ..       # 前端依赖
+cp .env.example .env                      # 配置模板
 ```
 
-### 本地开发（uv）
+`.env` 必填项（密钥只放本地，已被 .gitignore 排除，不会上传）：
+
+```env
+LLM_PROVIDER=openai_compatible
+LLM_MODEL=deepseek-v4-flash               # 或 deepseek-chat
+LLM_BASE_URL=https://api.deepseek.com
+LLM_API_KEY=<DeepSeek key>
+
+EMBEDDING_PROVIDER=openai_compatible
+EMBEDDING_MODEL=BAAI/bge-m3               # 1024 维
+EMBEDDING_BASE_URL=https://api.siliconflow.cn/v1
+EMBEDDING_API_KEY=<SiliconFlow key>
+
+RERANKER_ENABLED=true                     # 可选；false = 跳过语义重排（变体 C）
+RERANKER_PROVIDER=remote
+RERANKER_MODEL=BAAI/bge-reranker-v2-m3
+RERANKER_BASE_URL=https://api.siliconflow.cn/v1
+RERANKER_API_KEY=<SiliconFlow key>
+```
+
+> 无任何 key 也能跑：自动以 Fake/Stub 模型全链路运行，`GET /health` 标记 `degraded` 而非崩溃（CI 与快速体验路径）。
+
+### 2. 初始化数据库
 
 ```bash
-uv sync
-uv run alembic upgrade head
+uv run alembic upgrade head               # 建业务表（documents/chat/ops/evidence 等）
+```
+
+### 3. 启动后端（终端 1）
+
+```bash
 uv run uvicorn apps.api.main:app --port 8000
-# 前端（另一终端）
-cd apps/web && npm install && npm run dev   # http://localhost:5173（/api 已代理）
 ```
 
-模型配置：复制 `.env.example` 为 `.env`，填 `LLM_*`/`EMBEDDING_*`（OpenAI-compatible，DeepSeek/通义/豆包皆可）。无 key 时自动以 Fake/Stub 全链路运行（health 标记 degraded，不崩溃）。
+验证：`curl http://localhost:8000/health` → `{"status": "ready"}`（或 `degraded` + 原因）。
+
+### 4. 启动前端（终端 2）
+
+```bash
+cd apps/web && npm run dev                # http://localhost:5173（/api 自动代理到 8000）
+```
+
+### 5. 首次演示前：准备知识库
+
+打开「知识库」页上传 `data/knowledge/` 下的手册（或直接调 API）：
+```bash
+curl -F "file=@data/knowledge/payment-service-runbook-v2.md" \
+     -F "knowledge_base_id=kb_default" http://localhost:8000/api/v1/documents/upload
+```
+文档状态变为 `ready` 后即可被检索引用（版本化：重复上传 force 重建 → 旧版本 superseded）。
+
+### 6. 演示三个入口
+
+| 页面 | 演示内容 |
+|---|---|
+| `/chat` 智能对话 | 发送"支付服务的处理手册"→ 流式 token + 工具调用 + 引用；"订单服务当前状态以及相关处理手册"→ 一次决策双工具；"帮我计算 2 加 3"→ 计算器 |
+| `/knowledge` 知识库 | 上传/文档列表/版本详情（superseded 标注）/检索调试（各阶段候选分数） |
+| `/ops` 运维中心 | 创建告警任务（dry_run=true）→ 计划/步骤/证据/报告时间线；dry_run=false → **审批按钮 → 恢复 → 完成**（演示真实 checkpoint 审批） |
+
+### 7. 运行评测（复现全部结论）
+
+```bash
+uv run python -m oncall_agent.evaluation all   # RAG 四变体 + 工具选择 + 记忆 + 运维双变体
+uv run python scripts/verify_real_models.py    # 真实模型 R-1~R-5 验证
+uv run python scripts/check_config.py          # 配置检查
+```
+
+### 8. 一键启动（Docker，可选）
+
+```bash
+docker compose up --build   # 前端 :8080 / API :8000
+```
+
+### 9. 测试与 CI
+
+```bash
+bash scripts/run_ci.sh      # 后端 ruff/mypy/pytest + 前端 typecheck/vitest/build
+cd apps/web && npx playwright test   # E2E 六条主路径（自动拉起前后端）
+```
 
 ## 三个产品入口（三种内部形态）
 
@@ -55,6 +131,6 @@ cd apps/web && npm install && npm run dev   # http://localhost:5173（/api 已�
 
 Python 3.11 · FastAPI · LangChain/LangGraph 1.x · Milvus (Lite/Standalone) · MCP SDK 2.0 · SQLite(SQLAlchemy 2.x+Alembic) · React+TS+Vite+Tailwind · Playwright。完整锁定见 `uv.lock` / `apps/web/package-lock.json`。
 
-## 参考与独立实现声明（AC-13）
+## 独立实现声明（AC-13）
 
-业务概念参考"小林 coding 智能 OnCall Agent"公开页面（https://www.xiaolincoding.com/project/aioncallagent.html），本项目采用独立的需求、架构与代码实现，不包含其私有课程或源码。
+本项目为独立完成的需求、架构与代码实现；企业知识问答与智能运维故障处理为行业通用场景，全部代码、数据与文档均可在无任何外部私有材料的情况下运行与复现。

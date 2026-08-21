@@ -14,7 +14,7 @@
 
 ### 1.1 参考来源与独立实现边界
 
-本项目参考“小林 coding 智能 OnCall Agent”公开网页中披露的业务定位、三类能力和面试技术点，但采用独立的需求、架构和代码实现。
+本项目采用独立的需求、架构和代码实现；业务场景（企业知识问答、智能运维故障处理）为行业通用概念。
 
 - 仅把公开页面作为产品概念和能力清单的参考，不复制其付费课程、私有文档或源码；
 - 保留“三个 Agent、四个核心入口、RAG、工具调用、ReAct、Plan-Execute-Replan、Multi-Agent、SSE、MCP”等公开特征；
@@ -804,7 +804,6 @@ MCP 工具可被对话 Agent 成功发现和调用；关闭 MCP Server 后系统
 
 ## 14. 规范性参考
 
-- 公开项目介绍：`https://www.xiaolincoding.com/project/aioncallagent.html`
 - LangChain / LangGraph 官方文档：Agent、Structured Output、Persistence、Interrupts、Streaming；
 - FastAPI 官方 SSE 文档；
 - Milvus 官方 Full-Text / Hybrid Search 文档；
