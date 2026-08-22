@@ -17,6 +17,14 @@ export function KnowledgePage() {
     queryFn: () => api<{ items: DocumentItem[] }>("/api/v1/documents"),
   });
 
+  const remove = useMutation({
+    mutationFn: (docId: string) => api(`/api/v1/documents/${docId}`, { method: "DELETE" }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["documents"] });
+      setSelected(null);
+    },
+  });
+
   const detail = useQuery({
     queryKey: ["document", selected],
     queryFn: () => api<DocumentDetail>(`/api/v1/documents/${selected}`),
@@ -67,14 +75,28 @@ export function KnowledgePage() {
         </Card>
 
         <Card>
-          <CardTitle>文档列表</CardTitle>
+          <CardTitle>文档列表（{docs.data?.items.length ?? 0}）</CardTitle>
           {docs.isLoading && <p className="text-sm text-slate-400">加载中…</p>}
+          {!docs.isLoading && (docs.data?.items.length ?? 0) === 0 && (
+            <p className="text-sm text-slate-400">暂无文档，上传后将在此显示（支持 .md/.txt/.pdf/.docx）</p>
+          )}
           <ul className="space-y-1 text-sm">
             {(docs.data?.items ?? []).map((d) => (
-              <li key={d.document_id}>
-                <button className="w-full text-left hover:text-blue-600" onClick={() => setSelected(d.document_id)}>
+              <li key={d.document_id} className="flex items-center gap-1">
+                <button className="flex-1 truncate text-left hover:text-blue-600" onClick={() => setSelected(d.document_id)}>
                   {d.title}
                   <span className="ml-2 text-xs text-slate-400">{d.version_count} 版本</span>
+                </button>
+                <button
+                  className="text-xs text-red-500 hover:underline"
+                  title="删除文档（含全部分片）"
+                  onClick={() => {
+                    if (window.confirm(`确认删除「${d.title}」？该操作不可撤销。`)) {
+                      remove.mutate(d.document_id);
+                    }
+                  }}
+                >
+                  删除
                 </button>
               </li>
             ))}

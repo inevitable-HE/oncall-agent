@@ -49,7 +49,15 @@ RERANKER_API_KEY=<SiliconFlow key>
 uv run alembic upgrade head               # 建业务表（documents/chat/ops/evidence 等）
 ```
 
-### 3. 启动后端（终端 1）
+### 3. 一键启动（推荐）
+
+```bash
+bash scripts/start_dev.sh     # 迁移 + 后端 :8000 + 前端 :5173，Ctrl+C 全部停止
+```
+
+或分开启动：
+
+### 4. 启动后端（终端 1）
 
 ```bash
 uv run uvicorn apps.api.main:app --port 8000
@@ -57,13 +65,19 @@ uv run uvicorn apps.api.main:app --port 8000
 
 验证：`curl http://localhost:8000/health` → `{"status": "ready"}`（或 `degraded` + 原因）。
 
-### 4. 启动前端（终端 2）
+### 5. 启动前端（终端 2）
 
 ```bash
-cd apps/web && npm run dev                # http://localhost:5173（/api 自动代理到 8000）
+cd apps/web && npm run dev    # 等价于 node node_modules/vite/bin/vite.js --port 5173
 ```
 
-### 5. 首次演示前：准备知识库
+> 说明：`npm run dev` 与直接 node 调用等价（package.json 的 scripts.dev 即 vite 命令）。
+> 当项目路径包含 `&` 等特殊字符时，Windows 的 npm/npx 脚本解析会失败——此时用 `node node_modules/vite/bin/vite.js --port 5173` 直调即可（本机即此情况，`start_dev.sh` 已内置处理）。
+
+访问 http://localhost:5173（/api 自动代理到 8000）。停止：Ctrl+C；残留进程用
+`taskkill //F //IM python.exe && taskkill //F //IM node.exe`。
+
+### 6. 首次演示前：准备知识库
 
 打开「知识库」页上传 `data/knowledge/` 下的手册（或直接调 API）：
 ```bash
@@ -72,7 +86,7 @@ curl -F "file=@data/knowledge/payment-service-runbook-v2.md" \
 ```
 文档状态变为 `ready` 后即可被检索引用（版本化：重复上传 force 重建 → 旧版本 superseded）。
 
-### 6. 演示三个入口
+### 7. 演示三个入口
 
 | 页面 | 演示内容 |
 |---|---|
@@ -80,7 +94,7 @@ curl -F "file=@data/knowledge/payment-service-runbook-v2.md" \
 | `/knowledge` 知识库 | 上传/文档列表/版本详情（superseded 标注）/检索调试（各阶段候选分数） |
 | `/ops` 运维中心 | 创建告警任务（dry_run=true）→ 计划/步骤/证据/报告时间线；dry_run=false → **审批按钮 → 恢复 → 完成**（演示真实 checkpoint 审批） |
 
-### 7. 运行评测（复现全部结论）
+### 8. 运行评测（复现全部结论）
 
 ```bash
 uv run python -m oncall_agent.evaluation all   # RAG 四变体 + 工具选择 + 记忆 + 运维双变体
@@ -88,13 +102,13 @@ uv run python scripts/verify_real_models.py    # 真实模型 R-1~R-5 验证
 uv run python scripts/check_config.py          # 配置检查
 ```
 
-### 8. 一键启动（Docker，可选）
+### 9. 一键启动（Docker，可选）
 
 ```bash
 docker compose up --build   # 前端 :8080 / API :8000
 ```
 
-### 9. 测试与 CI
+### 10. 测试与 CI
 
 ```bash
 bash scripts/run_ci.sh      # 后端 ruff/mypy/pytest + 前端 typecheck/vitest/build

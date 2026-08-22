@@ -159,8 +159,18 @@ class LLMDecider:
     def _as_tool(name: str, registry: ToolRegistry) -> dict:
         meta = registry.metadata(name)
         schema = registry._tools[name].args_schema
+        # 参数约束提示（U-1 实测：模型传 "payment" 而非 "payment-service" 导致工具失败）
+        extra: dict[str, str] = {
+            "get_service_status": "service 必填，可选值: order-service / payment-service / inventory-service",
+            "query_logs": "service 可选值: order-service / payment-service / inventory-service",
+            "query_knowledge_base": "query 为中文问题原文（不要翻译）",
+            "calculate": "expression 只含数字与 + - * / ( ) .",
+        }
+        description = f"category={meta.category}; risk={meta.risk_level}; side_effect={meta.side_effect}"
+        if name in extra:
+            description += "; " + extra[name]
         return {
             "name": meta.name,
-            "description": f"category={meta.category}; risk={meta.risk_level}; side_effect={meta.side_effect}",
+            "description": description,
             "input_schema": schema.model_json_schema(),
         }

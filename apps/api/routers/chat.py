@@ -34,6 +34,32 @@ async def chat(request: Request, req: ChatRequest) -> dict:
     return result
 
 
+@router.get("/{session_id}/messages")
+async def chat_history(request: Request, session_id: str) -> dict:
+    """会话历史（U-2：前端切页/刷新后可恢复，业务库 chat_messages 为权威来源）。"""
+    from oncall_agent.domain.chat import MemoryMode, MessageRole
+
+    c = request.app.state.container
+    async with c.session_factory() as db:
+        sess = await c.chat._repo.get_session(db, session_id)
+        if sess is None:
+            return {
+                "session_id": session_id,
+                "messages": [],
+                "memory_mode": MemoryMode.SUMMARY,
+            }
+        recent = await c.chat._repo.list_recent(db, session_id, 200)
+    return {
+        "session_id": session_id,
+        "memory_mode": sess.memory_mode,
+        "messages": [
+            {"role": m.role, "content": m.content}
+            for m in recent
+            if m.role in (MessageRole.USER, MessageRole.ASSISTANT)
+        ],
+    }
+
+
 @router.post("/stream")
 async def chat_stream(request: Request, req: ChatRequest):
     """SSE 流式对话（FR-API-02 / G4 冻结 schema，M0-V6 验证形态）。"""

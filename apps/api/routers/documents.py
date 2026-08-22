@@ -50,6 +50,46 @@ async def list_documents(
     return {"items": await _list()}
 
 
+@router.delete("/{document_id}")
+async def delete_document(request: Request, document_id: str) -> dict:
+    """删除文档（U-3：级联删除业务库记录 + Milvus 分片；用于管理错误上传/污染数据）。"""
+
+    c = request.app.state.container
+
+    async def _delete() -> dict:
+        async with c.session_factory() as db:
+            doc = await c.repo.get_document(db, document_id)
+            if doc is None:
+                raise DocumentNotFoundError(f"文档不存在: {document_id}")
+            versions = await c.repo.list_versions(db, document_id)
+            # Milvus 删除该文档全部分片（filter by document_id）
+            c.milvus.delete_by_document(document_id)
+            # 业务库级联删除（版本→文档；引用由 ready 版本过滤自然失效，ADR-016）
+            from sqlalchemy import delete as sa_delete
+
+            from oncall_agent.infrastructure.db.models import (
+                DocumentORM,
+                DocumentVersionORM,
+            )
+
+            await db.execute(
+                sa_delete(DocumentVersionORM).where(
+                    DocumentVersionORM.document_id == document_id
+                )
+            )
+            await db.execute(
+                sa_delete(DocumentORM).where(DocumentORM.document_id == document_id)
+            )
+            await db.commit()
+            return {
+                "deleted": True,
+                "document_id": document_id,
+                "versions": len(versions),
+            }
+
+    return await _delete()
+
+
 @router.get("/{document_id}")
 async def get_document(request: Request, document_id: str) -> dict:
     """文档详情 + 版本列表（Spec 001 §4.3，ADR-016 演示）。"""

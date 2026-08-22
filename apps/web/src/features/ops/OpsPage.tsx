@@ -46,6 +46,10 @@ export function OpsPage() {
     <div className="grid gap-4 lg:grid-cols-3">
       <Card>
         <CardTitle>创建运维任务（Plan-Execute-Replan）</CardTitle>
+        <div className="mb-3 rounded bg-blue-50 p-2 text-xs leading-relaxed text-blue-800">
+          流程：提交告警 → Agent 生成计划并逐步执行（只读自动、写操作需审批）→ 证据驱动生成报告。
+          勾选 dry_run 只展示拟执行动作（无需审批）；不勾选时写操作会弹出<b>审批按钮</b>，点击后任务继续。
+        </div>
         <div className="space-y-2 text-sm">
           <label className="flex items-center gap-2">
             service
@@ -90,7 +94,11 @@ export function OpsPage() {
           <CardTitle>运维轨迹时间线（Planner → Execute → Evidence → Approval → Resume → Report）</CardTitle>
           {events.status === "error" && <p className="mb-2 text-sm text-amber-600">{events.error}</p>}
           {events.events.length === 0 ? (
-            <p className="text-sm text-slate-400">创建或加载任务后，事件将在此实时展示</p>
+            <div className="flex flex-col items-center gap-2 py-8 text-slate-400">
+              <div className="text-3xl">🛠️</div>
+              <p className="text-sm">左侧创建任务后，执行轨迹将实时展示在这里</p>
+              <p className="text-xs">示例：payment-service / high_error_rate（含重规划演示）；不勾选 dry_run 演示审批闭环</p>
+            </div>
           ) : (
             <Timeline events={events.events} status={task.data?.status} onApprove={approve} report={task.data?.report ?? null} />
           )}

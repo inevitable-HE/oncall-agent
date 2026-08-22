@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from operator import add
 from typing import Annotated, TypedDict
 
@@ -69,8 +70,10 @@ def make_graph(
         messages: list[ToolMessage] = []
         observations: list[str] = []
         collected_citations: list[Citation] = []
-        for cand in state["pending_tool_calls"]:
-            # 实现约束 1：校验通过后才发 tool_start，避免虚假事件
+
+        async def _run_one(cand) -> None:  # type: ignore[no-untyped-def]
+            """单工具：校验 →（通过）→ tool_start → 执行 → tool_result（实现约束 1）。"""
+            nonlocal events, messages, observations, collected_citations
             validated, err = await registry.validate(cand.name, cand.arguments)
             if err is not None:
                 events.append(
@@ -92,9 +95,9 @@ def make_graph(
                         tool_call_id=cand.call_id,
                     )
                 )
-                continue
+                return
             if validated is None:
-                continue  # 理论不可达：validate 成功时必有 validated
+                return  # 理论不可达：validate 成功时必有 validated
             events.append(
                 ToolEvent(
                     event="tool_start",
@@ -107,9 +110,7 @@ def make_graph(
                 )
             )
             result = await registry.execute(cand.name, validated)
-            collected_citations.extend(
-                result.citations
-            )  # 知识工具引用（G4 citation 数据源）
+            collected_citations.extend(result.citations)  # G4 citation 数据源
             events.append(
                 ToolEvent(
                     event="tool_result",
@@ -129,6 +130,11 @@ def make_graph(
                     tool_call_id=cand.call_id,
                 )
             )
+
+        # 并行执行（U-1：一次决策多工具时并行，缩短总延迟）
+        await asyncio.gather(*(_run_one(c) for c in state["pending_tool_calls"]))
+        # 事件按调用顺序稳定输出（SSE 展示友好）
+        events.sort(key=lambda e: e["call_id"])
         # 知识工具引用汇入 state.citations（G4 citation 事件的数据源，M4 修复契约缺口）
         return {
             "tool_events": events,

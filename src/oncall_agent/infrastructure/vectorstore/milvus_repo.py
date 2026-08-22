@@ -150,6 +150,14 @@ class MilvusRepository:
         except Exception as e:
             raise VectorStoreUnavailableError(f"创建 collection 失败: {e}") from e
 
+    def _ensure_loaded(self, client: MilvusClient) -> None:
+        """幂等加载集合（Milvus Lite 集合可能因进程重启/闲置处于 released——
+        U-1 实测：检索报 code=101 released；load 已加载集合为幂等操作）。"""
+        try:
+            client.load_collection(collection_name=self._collection)
+        except Exception:  # noqa: BLE001, S110 — load 失败交由后续检索归一化
+            pass
+
     def insert_chunks(self, chunks: list[Chunk]) -> None:
         client = self._get_client()
         now = int(time.time())
@@ -210,6 +218,7 @@ class MilvusRepository:
     ) -> list[SearchHit]:
         """双路检索 + RRF 融合（或单路，供评测变体 A/B）。"""
         client = self._get_client()
+        self._ensure_loaded(client)  # U-1：集合 released 时幂等加载
         if not ready_versions:
             return []
         expr = self._version_expr(ready_versions)
@@ -274,6 +283,18 @@ class MilvusRepository:
             raise
         except Exception as e:
             raise VectorStoreUnavailableError(f"检索失败: {e}") from e
+
+    def delete_by_document(self, document_id: str) -> None:
+        """删除某文档的全部分片（U-3：文档删除的 Milvus 侧级联）。"""
+        client = self._get_client()
+        self._ensure_loaded(client)
+        try:
+            client.delete(
+                collection_name=self._collection,
+                filter=f'document_id == "{document_id}"',
+            )
+        except Exception as e:  # noqa: BLE001 — 删除失败不阻塞业务删除（引用由 ready 过滤兜底）
+            print(f"[milvus] 分片删除失败（引用过滤兜底）: {e}")
 
     def ping(self) -> bool:
         try:

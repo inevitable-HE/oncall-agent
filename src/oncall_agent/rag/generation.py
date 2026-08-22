@@ -40,7 +40,7 @@ class AnswerGenerator:
 
         model = self._factory.build_chat_model()
         system = (
-            '你是知识库问答助手。以 JSON 格式输出（json 对象），严格使用字段：'
+            "你是知识库问答助手。以 JSON 格式输出（json 对象），严格使用字段："
             '{"answer": "回答文本", "insufficient_evidence": true}。'
             '只能依据【参考资料】回答，资料未覆盖时回答"证据不足"并把 '
             "insufficient_evidence 设为 true。引用编号使用资料序号，如 [D1-C3]。"
